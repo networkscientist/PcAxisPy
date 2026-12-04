@@ -1,0 +1,11 @@
+/target
+*.so
+*.pyd
+__pycache__/
+*.egg-info/
+.venv/
+dist/
+build/
+.ipynb_checkpoints/
+tests/data/px-x-0102010000_101.px
+.idea/
