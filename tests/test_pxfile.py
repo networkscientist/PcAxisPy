@@ -139,6 +139,41 @@ class TestRoundTrips:
         assert back.row(0, named=True)["value"] == 1.0
 
 
+class TestLanguageSelection:
+    """Multilingual fixtures: StatFin 117s (fi/sv/en)."""
+
+    STATFIN = "117s_20261204-195249.px"
+
+    def test_swedish_variables_and_labels(self) -> None:
+        px = PxFile(DATA_DIR / self.STATFIN, language="sv")
+        assert px.variable_names == ["Uppgifter", "År"]
+        df = px.to_polars()
+        assert df.columns == ["Uppgifter", "År", "value"]
+        # Translated value labels, resolved via the translated names.
+        assert "Inkvarteringsanläggningar, antal" in df["Uppgifter"][0]
+        assert df["År"][0] == "2026*"
+
+    def test_english_variables(self) -> None:
+        px = PxFile(DATA_DIR / self.STATFIN, language="en")
+        assert px.variable_names == ["Information", "Year"]
+
+    def test_unknown_language_falls_back(self) -> None:
+        # Silent full fallback to the file's declared language (fi).
+        px = PxFile(DATA_DIR / self.STATFIN, language="xyz")
+        assert px.variable_names == ["Tiedot", "Vuosi"]
+
+    def test_default_is_declared_language(self) -> None:
+        px = PxFile(DATA_DIR / self.STATFIN)
+        assert px.variable_names == ["Tiedot", "Vuosi"]
+
+    def test_metadata_keeps_all_languages(self) -> None:
+        # The raw record retains every language variant.
+        px = PxFile(DATA_DIR / self.STATFIN, language="sv")
+        values = px.metadata["VALUES"]
+        langs = {e["language"] for e in values}
+        assert {"", "sv", "en"} <= langs, langs
+
+
 class TestErrorPaths:
     def test_bad_wide_by(self, sample: PxFile) -> None:
         with pytest.raises(ValueError, match="not a dimension"):

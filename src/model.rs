@@ -10,6 +10,8 @@ pub struct MetaEntry {
     pub subkeys: Vec<String>,
     /// The comma-separated values after `=`.
     pub values: Vec<String>,
+    /// The language suffix of KEYWORD[xx], if any (lowercase, e.g. "sv").
+    pub language: Option<String>,
 }
 
 /// A dimension (PCAXIS variable).

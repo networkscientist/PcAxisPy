@@ -49,20 +49,22 @@ class PxFile:
     without materializing the full table.
     """
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, language: str | None = None) -> None:
         self.path = Path(path)
+        self.language = language
         metadata, n_rows, reader, variables = _internal.native.parse_px_file(
-            str(self.path)
+            str(self.path), language
         )
         self._reader: pa.RecordBatchReader = reader
         # metadata maps keyword -> list of structured entries, where each
-        # entry is {"subkeys": [...], "values": [...]} — lossless w.r.t.
-        # the original KEYWORD(subkeys)=values; pairs.
-        self.metadata: dict[str, list[dict[str, list[str]]]] = {
+        # entry is {"subkeys": [...], "values": [...], "language": str} —
+        # lossless w.r.t. the original KEYWORD(subkeys)=values; pairs.
+        self.metadata: dict[str, list[dict[str, list[str] | str]]] = {
             kw: [
                 {
                     "subkeys": list(entry["subkeys"]),
                     "values": list(entry["values"]),
+                    "language": entry["language"],
                 }
                 for entry in entries
             ]

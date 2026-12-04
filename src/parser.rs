@@ -28,10 +28,36 @@ impl From<LexError> for ParseError {
     }
 }
 
+/// Split a lexed keyword into its base form and language suffix.
+/// `NOTE[sv]` -> ("NOTE", Some("sv")); `TITLE` -> ("TITLE", None).
+fn split_lang_suffix(full: &str) -> (String, Option<String>) {
+    if let Some(open) = full.find('[') {
+        if let Some(close) = full.rfind(']') {
+            if close == full.len() - 1 && open < close {
+                let base = &full[..open];
+                let lang = full[open + 1..close].to_lowercase();
+                if !lang.is_empty() {
+                    return (base.to_string(), Some(lang));
+                }
+            }
+        }
+    }
+    (full.to_string(), None)
+}
+
 pub fn parse_px(input: &str) -> Result<PxTable, ParseError> {
+    parse_px_lang(input, None)
+}
+
+/// Parse a PCAXIS table, optionally preferring a language variant
+/// (`KEYWORD[xx]` clauses) for variable names and value labels.
+///
+/// Per-keyword silent fallback: when a requested variant is missing,
+/// the unsuffixed (declared) form is used.
+pub fn parse_px_lang(input: &str, language: Option<&str>) -> Result<PxTable, ParseError> {
     let tokens = Lexer::new(input).tokenize()?;
     let mut p = Parser { tokens, pos: 0 };
-    p.table()
+    p.table(language.map(|l| l.to_lowercase()))
 }
 
 struct Parser {
@@ -53,7 +79,7 @@ impl Parser {
         t
     }
 
-    fn table(&mut self) -> Result<PxTable, ParseError> {
+    fn table(&mut self, language: Option<String>) -> Result<PxTable, ParseError> {
         let mut metadata: std::collections::BTreeMap<String, Vec<MetaEntry>> =
             std::collections::BTreeMap::new();
         let mut stub: Vec<PxVariable> = Vec::new();
@@ -61,6 +87,12 @@ impl Parser {
         let mut data: Vec<Option<f64>> = Vec::new();
         // Track VALUES per variable code so STUB/HEADINGS can attach them.
         let mut values_map: std::collections::HashMap<String, Vec<String>> =
+            std::collections::HashMap::new();
+        // Translated dimension-name lists per language, e.g.
+        // STUB[sv] -> ("Uppgifter", "År"), kept for positional pairing.
+        let mut stub_langs: std::collections::HashMap<String, Vec<String>> =
+            std::collections::HashMap::new();
+        let mut headings_langs: std::collections::HashMap<String, Vec<String>> =
             std::collections::HashMap::new();
 
         let mut guard = 0usize;
@@ -74,8 +106,10 @@ impl Parser {
             }
             match self.peek() {
                 Token::Eof => break,
-                Token::Keyword(kw) => {
+                Token::Keyword(full_kw) => {
                     self.next(); // consume keyword
+                                 // Split `KEYWORD[lang]` into base keyword + language.
+                    let (kw, lang) = split_lang_suffix(&full_kw);
                     let subkeys = match self.peek() {
                         Token::Subkeys(s) => {
                             self.next();
@@ -98,36 +132,53 @@ impl Parser {
                         "VALUES" => {
                             let mut entry = self.read_meta_values()?;
                             entry.subkeys = subkeys.clone();
+                            entry.language = lang.clone();
                             if let Some(code) = subkeys.first() {
                                 values_map.insert(code.clone(), entry.values.clone());
                             }
                             // Keep the raw record: metadata holds every
-                            // keyword=value pair (DATA excepted).
+                            // keyword=value pair (DATA excepted), keyed by
+                            // base keyword; the entry carries its language.
                             metadata.entry(kw).or_default().push(entry);
                         }
                         "STUB" | "HEADING" | "HEADINGS" => {
                             let mut entry = self.read_meta_values()?;
                             entry.subkeys = subkeys.clone();
-                            let dims: Vec<PxVariable> = entry
-                                .values
-                                .iter()
-                                .map(|code| {
-                                    let values = values_map.get(code).cloned().unwrap_or_default();
-                                    PxVariable {
-                                        code: code.clone(),
-                                        values,
-                                    }
-                                })
-                                .collect();
-                            if kw == "STUB" {
-                                stub = dims;
+                            entry.language = lang.clone();
+                            if let Some(l) = &lang {
+                                // Translated name list, e.g.
+                                // HEADING[sv]="Uppgifter","År".
+                                let target = if kw == "STUB" {
+                                    &mut stub_langs
+                                } else {
+                                    &mut headings_langs
+                                };
+                                target.insert(l.clone(), entry.values.clone());
                             } else {
-                                headings = dims;
+                                let dims: Vec<PxVariable> = entry
+                                    .values
+                                    .iter()
+                                    .map(|code| {
+                                        let values =
+                                            values_map.get(code).cloned().unwrap_or_default();
+                                        PxVariable {
+                                            code: code.clone(),
+                                            values,
+                                        }
+                                    })
+                                    .collect();
+                                if kw == "STUB" {
+                                    stub = dims;
+                                } else {
+                                    headings = dims;
+                                }
                             }
+                            metadata.entry(kw).or_default().push(entry);
                         }
                         _ => {
                             let mut entry = self.read_meta_values()?;
                             entry.subkeys = subkeys.clone();
+                            entry.language = lang;
                             metadata.entry(kw).or_default().push(entry);
                         }
                     }
@@ -148,6 +199,31 @@ impl Parser {
                     d.values = v.clone();
                 }
             }
+        }
+
+        // Language selection: translate variable names positionally
+        // (STUB[sv] pairs with STUB by position) and re-resolve values
+        // by translated name. Silent per-item fallback: anything the
+        // requested language doesn't provide keeps its default form.
+        if let Some(lang) = language {
+            let translate =
+                |dims: &mut [PxVariable],
+                 langs: &std::collections::HashMap<String, Vec<String>>| {
+                    if let Some(names) = langs.get(&lang) {
+                        if names.len() == dims.len() {
+                            for (d, name) in dims.iter_mut().zip(names.iter()) {
+                                if let Some(vals) = values_map.get(name) {
+                                    d.code = name.clone();
+                                    d.values = vals.clone();
+                                }
+                                // else: keep default name+values (fallback).
+                            }
+                        }
+                        // Length mismatch -> keep defaults entirely.
+                    }
+                };
+            translate(&mut stub, &stub_langs);
+            translate(&mut headings, &headings_langs);
         }
 
         let table = PxTable {
@@ -213,6 +289,7 @@ impl Parser {
         Ok(MetaEntry {
             subkeys: Vec::new(),
             values,
+            language: None,
         })
     }
 

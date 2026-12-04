@@ -22,7 +22,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyDict, PyList};
 
 use crate::model::PxTable;
-use crate::parser::parse_px;
+use crate::parser::parse_px_lang;
 use encoding_rs::WINDOWS_1252;
 
 /// Name of the observation column in the output schema.
@@ -157,11 +157,16 @@ fn build_chunk(
 type ParseResult<'py> = PyResult<(Py<PyDict>, i64, Py<PyAny>, Bound<'py, PyList>)>;
 
 #[pyfunction]
-pub fn parse_px_file<'py>(py: Python<'py>, path: &str) -> ParseResult<'py> {
+pub fn parse_px_file<'py>(
+    py: Python<'py>,
+    path: &str,
+    language: Option<String>,
+) -> ParseResult<'py> {
     let bytes = std::fs::read(path)
         .map_err(|e| PyRuntimeError::new_err(format!("cannot read {path:?}: {e}")))?;
     let text = decode_px(&bytes);
-    let table = parse_px(&text).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    let table = parse_px_lang(&text, language.as_deref())
+        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
 
     let meta = PyDict::new(py);
     for (kw, entries) in &table.metadata {
@@ -227,6 +232,7 @@ fn entry_dicts<'py>(
             let d = PyDict::new(py);
             d.set_item("subkeys", e.subkeys.clone())?;
             d.set_item("values", e.values.clone())?;
+            d.set_item("language", e.language.clone().unwrap_or_default())?;
             Ok(d)
         })
         .collect()
