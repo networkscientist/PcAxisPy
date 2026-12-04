@@ -24,7 +24,7 @@ classifiers = [
 ]
 dependencies = [
     "polars>=1.0,<2",
-    "pyarrow>=14",
+    "pyarrow>=21",
 ]
 
 [project.urls]

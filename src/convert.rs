@@ -35,7 +35,18 @@ const CHUNK_ROWS: usize = 1 << 18;
 /// Decode raw PX bytes honouring BOM, then the actual byte content
 /// (valid UTF-8 wins over the declared charset — many files lie),
 /// then CHARSET/CODEPAGE hints, then windows-1252 (never fails).
+/// CRLF line endings are normalized to LF so quoted strings and
+/// metadata values never carry stray carriage returns.
 pub fn decode_px(bytes: &[u8]) -> String {
+    let raw = decode_px_bytes(bytes);
+    if raw.contains('\r') {
+        raw.replace("\r\n", "\n")
+    } else {
+        raw
+    }
+}
+
+fn decode_px_bytes(bytes: &[u8]) -> String {
     if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
         return String::from_utf8_lossy(&bytes[3..]).into_owned();
     }
@@ -150,7 +161,7 @@ pub fn parse_px_file(py: Python<'_>, path: &str) -> PyResult<(Py<PyDict>, i64, P
 
     let meta = PyDict::new(py);
     for (kw, entries) in &table.metadata {
-        let entry_list = PyList::new(py, entry_values(entries))?;
+        let entry_list = PyList::new(py, entry_dicts(py, entries)?)?;
         meta.set_item(kw, entry_list)?;
     }
 
@@ -179,7 +190,19 @@ pub fn parse_px_file(py: Python<'_>, path: &str) -> PyResult<(Py<PyDict>, i64, P
     Ok((meta.into(), n_rows as i64, iter_obj.into()))
 }
 
-/// Entries as Python lists (subkeys currently not exposed — see iter 3 notes).
-fn entry_values(entries: &[crate::model::MetaEntry]) -> Vec<Vec<String>> {
-    entries.iter().map(|e| e.values.clone()).collect()
+/// Entries as structured dicts: {"subkeys": [...], "values": [...]}.
+/// Nothing from the original keyword=value pair is dropped.
+fn entry_dicts<'py>(
+    py: Python<'py>,
+    entries: &[crate::model::MetaEntry],
+) -> PyResult<Vec<Bound<'py, PyDict>>> {
+    entries
+        .iter()
+        .map(|e| {
+            let d = PyDict::new(py);
+            d.set_item("subkeys", e.subkeys.clone())?;
+            d.set_item("values", e.values.clone())?;
+            Ok(d)
+        })
+        .collect()
 }

@@ -58,8 +58,24 @@ class TestSyntheticFixture:
         assert row["2021"][0] is None
 
     def test_metadata(self, sample: PxFile) -> None:
-        assert sample.metadata["TITLE"][0][0] == 'Sample table "demo";'
+        assert sample.metadata["TITLE"][0]["values"][0] == 'Sample table "demo";'
         assert sample.variable_names == ["Region", "Year"]
+
+    def test_metadata_subkeys_preserved(self, sample: PxFile) -> None:
+        # VALUES("Region") must keep its subkey binding.
+        vals = sample.metadata["VALUES"]
+        assert vals[0]["subkeys"] == ["Region"]
+        assert vals[0]["values"] == ["North", "South", "East", "West"]
+
+    def test_no_stray_carriage_returns(self, sample: PxFile) -> None:
+        # CRLF fixtures must not leak \r into any metadata value or
+        # dimension name.
+        for kw, entries in sample.metadata.items():
+            for e in entries:
+                for v in e["values"]:
+                    assert "\r" not in v, (kw, v)
+        for name in sample.variable_names:
+            assert "\r" not in name, name
 
     def test_repr(self, sample: PxFile) -> None:
         assert "sample.px" in repr(sample)

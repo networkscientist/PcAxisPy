@@ -96,15 +96,18 @@ impl Parser {
                             data = self.read_data_values()?;
                         }
                         "VALUES" => {
+                            let mut entry = self.read_meta_values()?;
+                            entry.subkeys = subkeys.clone();
                             if let Some(code) = subkeys.first() {
-                                values_map.insert(code.clone(), self.read_meta_values()?.values);
-                            } else {
-                                let entry = self.read_meta_values()?;
-                                metadata.entry(kw).or_default().push(entry);
+                                values_map.insert(code.clone(), entry.values.clone());
                             }
+                            // Keep the raw record: metadata holds every
+                            // keyword=value pair (DATA excepted).
+                            metadata.entry(kw).or_default().push(entry);
                         }
                         "STUB" | "HEADING" | "HEADINGS" => {
-                            let entry = self.read_meta_values()?;
+                            let mut entry = self.read_meta_values()?;
+                            entry.subkeys = subkeys.clone();
                             let dims: Vec<PxVariable> = entry
                                 .values
                                 .iter()
@@ -123,7 +126,8 @@ impl Parser {
                             }
                         }
                         _ => {
-                            let entry = self.read_meta_values()?;
+                            let mut entry = self.read_meta_values()?;
+                            entry.subkeys = subkeys.clone();
                             metadata.entry(kw).or_default().push(entry);
                         }
                     }

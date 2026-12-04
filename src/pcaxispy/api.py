@@ -7,7 +7,6 @@ from typing import Iterator
 
 import polars as pl
 import pyarrow as pa
-import pyarrow.compute as pc
 
 from . import _internal
 
@@ -35,9 +34,18 @@ class PxFile:
         self.path = Path(path)
         metadata, n_rows, reader = _internal.native.parse_px_file(str(self.path))
         self._reader: pa.RecordBatchReader = reader
-        # metadata maps keyword -> list of entries -> list of values
-        self.metadata: dict[str, list[list[str]]] = {
-            kw: [list(entry) for entry in entries] for kw, entries in metadata.items()
+        # metadata maps keyword -> list of structured entries, where each
+        # entry is {"subkeys": [...], "values": [...]} — lossless w.r.t.
+        # the original KEYWORD(subkeys)=values; pairs.
+        self.metadata: dict[str, list[dict[str, list[str]]]] = {
+            kw: [
+                {
+                    "subkeys": list(entry["subkeys"]),
+                    "values": list(entry["values"]),
+                }
+                for entry in entries
+            ]
+            for kw, entries in metadata.items()
         }
         self._schema: pa.Schema = self._reader.schema
         self._variable_names: list[str] = [
