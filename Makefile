@@ -20,8 +20,8 @@ wheels: ## Build manylinux x86_64 wheels for all supported Python versions
 		echo "=== building wheel for Python $$v ==="; \
 		uv venv --python $$v .build-$$v && \
 		uv pip install --python .build-$$v maturin && \
-		VIRTUAL_ENV=$$(pwd)/.build-$$v PATH="$$(pwd)/.build-$$v/bin:$$PATH" \
-			.build-$$v/bin/maturin build --release --interpreter .build-$$v/bin/python --out dist && \
+		.build-$$v/bin/maturin build --release \
+			--interpreter .build-$$v/bin/python --out dist && \
 		rm -rf .build-$$v || exit 1; \
 	done
 	@echo "wheels in dist/:"
@@ -29,7 +29,7 @@ wheels: ## Build manylinux x86_64 wheels for all supported Python versions
 
 sdist: ## Build the source distribution
 	@mkdir -p dist
-	$(MATURIN) sdist --out dist
+	uv build --sdist --out-dir dist
 
 dist-check: ## Validate dist/ artifacts with twine (offline metadata check)
 	$(TWINE) check dist/*
