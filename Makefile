@@ -1,5 +1,6 @@
 PY := .venv/bin/python
 MATURIN := .venv/bin/maturin
+TWINE := .venv/bin/twine
 PY_VERSIONS := 3.9 3.10 3.11 3.12 3.13
 
 .PHONY: gates wheels sdist dist-check clean-dist help
@@ -19,7 +20,8 @@ wheels: ## Build manylinux x86_64 wheels for all supported Python versions
 		echo "=== building wheel for Python $$v ==="; \
 		uv venv --python $$v .build-$$v && \
 		uv pip install --python .build-$$v maturin && \
-		.build-$$v/bin/maturin build --release --out dist && \
+		VIRTUAL_ENV=$$(pwd)/.build-$$v PATH="$$(pwd)/.build-$$v/bin:$$PATH" \
+			.build-$$v/bin/maturin build --release --interpreter .build-$$v/bin/python --out dist && \
 		rm -rf .build-$$v || exit 1; \
 	done
 	@echo "wheels in dist/:"
@@ -30,7 +32,7 @@ sdist: ## Build the source distribution
 	$(MATURIN) sdist --out dist
 
 dist-check: ## Validate dist/ artifacts with twine (offline metadata check)
-	twine check dist/*
+	$(TWINE) check dist/*
 
 clean-dist: ## Remove build artifacts
 	rm -rf dist
