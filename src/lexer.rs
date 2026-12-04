@@ -177,7 +177,7 @@ impl<'a> Lexer<'a> {
             s.push_str(&lang);
             s.push(']');
         }
-        Ok(Token::Keyword(s.to_uppercase()))
+        Ok(Token::Keyword(s))
     }
 
     /// Read `(sub1,sub2)` — subkeys may be quoted or bare words.

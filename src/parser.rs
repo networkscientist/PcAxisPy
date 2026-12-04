@@ -106,10 +106,15 @@ impl Parser {
             }
             match self.peek() {
                 Token::Eof => break,
-                Token::Keyword(full_kw) => {
+                Token::Keyword(raw_kw) => {
                     self.next(); // consume keyword
                                  // Split `KEYWORD[lang]` into base keyword + language.
-                    let (kw, lang) = split_lang_suffix(&full_kw);
+                                 // Keywords are case-insensitive per the PX spec:
+                                 // canonicalize to uppercase for dispatch and for the
+                                 // metadata key (bare *values* stay case-preserved —
+                                 // the lexer no longer uppercases them).
+                    let (kw, lang) = split_lang_suffix(&raw_kw);
+                    let kw = kw.to_uppercase();
                     let subkeys = match self.peek() {
                         Token::Subkeys(s) => {
                             self.next();
@@ -335,6 +340,14 @@ impl Parser {
                             self.pos = save;
                         }
                     }
+                }
+                Token::Eof => {
+                    return Err(ParseError {
+                        line: 0,
+                        message: "DATA section ended without a terminating `;` \
+                                 (truncated file?)"
+                            .into(),
+                    })
                 }
                 t => {
                     return Err(ParseError {

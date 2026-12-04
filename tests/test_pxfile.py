@@ -174,6 +174,75 @@ class TestLanguageSelection:
         assert {"", "sv", "en"} <= langs, langs
 
 
+class TestLexerFidelity:
+    """Regression guards from the quality-review pass."""
+
+    def test_bare_value_case_preserved(self) -> None:
+        # The lexer must not uppercase bare metadata values; only
+        # keywords are canonicalized (parser-side).
+        src = (
+            'STUB="Region";HEADING="Year";'
+            'VALUES("Region")="North","South";'
+            'VALUES("Year")="2020","2021";'
+            "CONF=yes;"
+            "DATA=1 2 3 4;\n"
+        )
+        px = PxFile(write_px(tmp=None, content=src))
+        assert px.metadata["CONF"][0]["values"] == ["yes"]
+
+    def test_keyword_lowercase_accepted(self) -> None:
+        # Keywords are case-insensitive per the PX spec: some producers
+        # emit lowercase keywords. Dispatch must still work, and the
+        # metadata key is canonicalized to uppercase.
+        src = (
+            'stub="Region";heading="Year";'
+            'values("Region")="North","South";'
+            'values("Year")="2020","2021";'
+            "DATA=1 2 3 4;\n"
+        )
+        px = PxFile(write_px(tmp=None, content=src))
+        assert px.variable_names == ["Region", "Year"]
+        assert px.metadata["STUB"][0]["values"] == ["Region"]
+
+    def test_multi_word_bare_value_splits_at_tokens(self) -> None:
+        # Spec-illegal but occurs in the wild: an unquoted multi-word
+        # value. Documented behavior: split into one value per word
+        # (comma is the only legal separator), case preserved.
+        src = (
+            'STUB="Region";HEADING="Year";'
+            'VALUES("Region")="North","South";'
+            'VALUES("Year")="2020","2021";'
+            "NOTE=SEE BELOW;"
+            "DATA=1 2 3 4;\n"
+        )
+        px = PxFile(write_px(tmp=None, content=src))
+        assert px.metadata["NOTE"][0]["values"] == ["SEE", "BELOW"]
+
+    def test_truncated_data_clear_error(self) -> None:
+        # DATA cut off without a terminating `;` must produce an
+        # actionable error mentioning the truncation.
+        src = (
+            'STUB="Region";HEADING="Year";'
+            'VALUES("Region")="North","South";'
+            'VALUES("Year")="2020","2021";'
+            "DATA=1 2 3"
+        )  # no terminator
+        px_path = write_px(tmp=None, content=src)
+        with pytest.raises(RuntimeError, match="terminating"):
+            PxFile(px_path)
+
+
+def write_px(tmp, content: str) -> Path:
+    """Write synthetic PX content to a temp file and return its path."""
+    import tempfile
+    import os
+
+    fd, name = tempfile.mkstemp(suffix=".px", dir="/tmp")
+    with os.fdopen(fd, "w") as f:
+        f.write(content)
+    return Path(name)
+
+
 class TestErrorPaths:
     def test_bad_wide_by(self, sample: PxFile) -> None:
         with pytest.raises(ValueError, match="not a dimension"):
