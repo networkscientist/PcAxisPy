@@ -28,7 +28,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/YOUR_USERNAME/PcaxisPy"
+Homepage = "https://codeberg.org/YOUR_USERNAME/PcaxisPy"
 
 [tool.maturin]
 python-source = "src"
