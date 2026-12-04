@@ -1,0 +1,5 @@
+STUB="A";
+VALUES("A")="a1","a2";
+HEADING="B";
+VALUES("B")="b1","b2";
+DATA=1 2 3 4 5;

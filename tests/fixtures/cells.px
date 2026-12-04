@@ -1,0 +1,5 @@
+STUB="A";
+VALUES("A")="a1";
+HEADING="B";
+VALUES("B")="b1";
+DATA=CELLS(1);

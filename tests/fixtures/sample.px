@@ -1,0 +1,16 @@
+CHARSET="ANSI";
+AXIS-VERSION="2013";
+CODEPAGE="windows-1252";
+LANGUAGE="en";
+TITLE="Sample table ""demo"";";
+SUBJECT-AREA="Demo";
+STUB="Region";
+HEADING="Year";
+VALUES("Region")="North","South","East","West";
+VALUES("Year")="2020","2021","2022";
+DATA=
+1 2 3
+4 .. 6
+7 8 9
+10 11 12
+;;
