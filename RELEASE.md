@@ -10,9 +10,9 @@ targets unchanged.
    `pyproject.toml` (`[project] version`). Keep them identical.
 2. **Run the full gate battery**:
    ```
-   make gates
+   nox -s gates && nox -s tests
    ```
-   (or, once nox is set up: `nox -s gates`)
+   (or, for a quick single-version pass: `make gates`)
 3. **Build artifacts**:
    ```
    make clean-dist
