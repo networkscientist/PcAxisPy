@@ -11,13 +11,20 @@ pub struct ParseError {
 
 impl std::fmt::Display for ParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "PCAXIS parse error at line {}: {}", self.line, self.message)
+        write!(
+            f,
+            "PCAXIS parse error at line {}: {}",
+            self.line, self.message
+        )
     }
 }
 
 impl From<LexError> for ParseError {
     fn from(e: LexError) -> Self {
-        ParseError { line: e.line, message: e.message }
+        ParseError {
+            line: e.line,
+            message: e.message,
+        }
     }
 }
 
@@ -102,11 +109,11 @@ impl Parser {
                                 .values
                                 .iter()
                                 .map(|code| {
-                                    let values = values_map
-                                        .get(code)
-                                        .cloned()
-                                        .unwrap_or_default();
-                                    PxVariable { code: code.clone(), values }
+                                    let values = values_map.get(code).cloned().unwrap_or_default();
+                                    PxVariable {
+                                        code: code.clone(),
+                                        values,
+                                    }
                                 })
                                 .collect();
                             if kw == "STUB" {
@@ -139,7 +146,12 @@ impl Parser {
             }
         }
 
-        let table = PxTable { metadata, stub, headings, data };
+        let table = PxTable {
+            metadata,
+            stub,
+            headings,
+            data,
+        };
         if !table.is_consistent() {
             return Err(ParseError {
                 line: 0,
@@ -148,8 +160,16 @@ impl Parser {
                      (stub {:?}, headings {:?})",
                     table.data.len(),
                     table.n_cells(),
-                    table.stub.iter().map(|d| d.code.as_str()).collect::<Vec<_>>(),
-                    table.headings.iter().map(|d| d.code.as_str()).collect::<Vec<_>>(),
+                    table
+                        .stub
+                        .iter()
+                        .map(|d| d.code.as_str())
+                        .collect::<Vec<_>>(),
+                    table
+                        .headings
+                        .iter()
+                        .map(|d| d.code.as_str())
+                        .collect::<Vec<_>>(),
                 ),
             });
         }
@@ -186,7 +206,10 @@ impl Parser {
                 }
             }
         }
-        Ok(MetaEntry { subkeys: Vec::new(), values })
+        Ok(MetaEntry {
+            subkeys: Vec::new(),
+            values,
+        })
     }
 
     /// DATA payload: whitespace/newline separated numbers or `..`, ends at `;`
@@ -208,7 +231,7 @@ impl Parser {
                     let v = if s == ".." || s == "." || s == "..." || s.is_empty() {
                         None
                     } else {
-                        Some(parse_number(&s.trim())?)
+                        Some(parse_number(s.trim())?)
                     };
                     out.push(v);
                 }

@@ -8,8 +8,8 @@ mod lexer;
 mod model;
 mod parser;
 
-pub use parser::parse_px;
 pub use convert::decode_px;
+pub use parser::parse_px;
 
 use pyo3::prelude::*;
 use pyo3::wrap_pyfunction;

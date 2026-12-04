@@ -26,7 +26,11 @@ pub struct LexError {
 
 impl fmt::Display for LexError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "PCAXIS syntax error at line {}: {}", self.line, self.message)
+        write!(
+            f,
+            "PCAXIS syntax error at line {}: {}",
+            self.line, self.message
+        )
     }
 }
 
@@ -256,13 +260,7 @@ impl<'a> Lexer<'a> {
     fn read_raw_value(&mut self) -> String {
         let mut s = String::new();
         while let Some(c) = self.peek() {
-            if c.is_ascii_digit()
-                || c == '.'
-                || c == '-'
-                || c == '+'
-                || c == 'e'
-                || c == 'E'
-            {
+            if c.is_ascii_digit() || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E' {
                 s.push(c);
                 self.bump();
             } else {

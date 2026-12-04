@@ -71,8 +71,7 @@ fn decode_windows1252(bytes: &[u8]) -> String {
 /// Row order: stub dimensions vary slowest (outermost stub first),
 /// the last heading dimension varies fastest — matching PCAXIS DATA order.
 fn build_long_batch(t: &PxTable) -> Result<RecordBatch, String> {
-    let dims: Vec<&crate::model::PxVariable> =
-        t.stub.iter().chain(t.headings.iter()).collect();
+    let dims: Vec<&crate::model::PxVariable> = t.stub.iter().chain(t.headings.iter()).collect();
     let n_rows = t.n_cells();
 
     // Odometer strides: the last dimension advances every row.
@@ -99,8 +98,7 @@ fn build_long_batch(t: &PxTable) -> Result<RecordBatch, String> {
     columns.push(Arc::new(Float64Array::from_iter(t.data.iter().copied())));
 
     let schema = Arc::new(Schema::new(fields));
-    RecordBatch::try_new(schema, columns)
-        .map_err(|e| format!("failed to build Arrow batch: {e}"))
+    RecordBatch::try_new(schema, columns).map_err(|e| format!("failed to build Arrow batch: {e}"))
 }
 
 /// PyO3 entry point: parse a .px file into (RecordBatch, metadata dict).
@@ -113,8 +111,7 @@ pub fn parse_px_file(
         .map_err(|e| PyRuntimeError::new_err(format!("cannot read {path:?}: {e}")))?;
     let text = decode_px(&bytes);
     let table = parse_px(&text).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
-    let batch = build_long_batch(&table)
-        .map_err(PyRuntimeError::new_err)?;
+    let batch = build_long_batch(&table).map_err(PyRuntimeError::new_err)?;
 
     let meta = PyDict::new(py);
     for (kw, entries) in &table.metadata {

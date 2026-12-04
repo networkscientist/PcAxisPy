@@ -18,10 +18,8 @@ fn main() {
                 let text = decode_px(&bytes);
                 match parse_px(&text) {
                     Ok(t) => {
-                        let stubs: Vec<&str> =
-                            t.stub.iter().map(|d| d.code.as_str()).collect();
-                        let heads: Vec<&str> =
-                            t.headings.iter().map(|d| d.code.as_str()).collect();
+                        let stubs: Vec<&str> = t.stub.iter().map(|d| d.code.as_str()).collect();
+                        let heads: Vec<&str> = t.headings.iter().map(|d| d.code.as_str()).collect();
                         println!(
                             "OK  {path}: {} stubs {:?}, {} headings {:?}, {} cells, {} values, {} meta keys",
                             t.stub.len(),
