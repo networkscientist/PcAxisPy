@@ -1,26 +1,36 @@
 //! Arrow conversion + PyO3 boundary.
 //!
 //! `parse_px_file` reads a .px file, decodes it (BOM / CHARSET / CODEPAGE),
-//! parses it, and returns a long-format RecordBatch — one column per
-//! dimension plus a `value` column, one row per observation — together
-//! with the raw metadata as a Python dict.
+//! parses it, and returns metadata as a Python dict plus an iterator of
+//! long-format RecordBatches — one column per dimension (dictionary-
+//! encoded) plus a `value` column, one row per observation per batch.
+//!
+//! The parser itself still reads the whole file into memory (metadata
+//! sections precede DATA, and subkeyed keywords can appear in any order);
+//! the batched emission bounds the *Arrow/polars* footprint, which is
+//! what dominates for large files.
 
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, Float64Array, StringBuilder};
-use arrow::datatypes::{DataType, Field, Schema};
+use arrow::array::{ArrayRef, DictionaryArray, Float64Array, Int32Array, RecordBatch, StringArray};
+use arrow::datatypes::{DataType, Field, Schema, SchemaRef};
+use arrow::error::ArrowError;
 use arrow::pyarrow::PyArrowType;
-use arrow::record_batch::RecordBatch;
-use encoding_rs::WINDOWS_1252;
+use arrow::record_batch::RecordBatchIterator;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
+use pyo3::types::{PyAny, PyDict, PyList};
 
 use crate::model::PxTable;
 use crate::parser::parse_px;
+use encoding_rs::WINDOWS_1252;
 
 /// Name of the observation column in the output schema.
 pub const VALUE_COLUMN: &str = "value";
+
+/// Rows per emitted RecordBatch. 2^18 balances FFI overhead per batch
+/// against peak memory (each dimension column costs 4 bytes/row here).
+const CHUNK_ROWS: usize = 1 << 18;
 
 /// Decode raw PX bytes honouring BOM, then the actual byte content
 /// (valid UTF-8 wins over the declared charset — many files lie),
@@ -30,8 +40,6 @@ pub fn decode_px(bytes: &[u8]) -> String {
         return String::from_utf8_lossy(&bytes[3..]).into_owned();
     }
     // If the bytes are already valid UTF-8, trust them over the header.
-    // Genuinely windows-1252/latin text fails this check at accented
-    // bytes, so nothing is lost.
     if let Ok(s) = std::str::from_utf8(bytes) {
         return s.to_string();
     }
@@ -66,59 +74,109 @@ fn decode_windows1252(bytes: &[u8]) -> String {
     cow.into_owned()
 }
 
-/// Expand the flat cell vector into a long-format RecordBatch.
-///
-/// Row order: stub dimensions vary slowest (outermost stub first),
-/// the last heading dimension varies fastest — matching PCAXIS DATA order.
-fn build_long_batch(t: &PxTable) -> Result<RecordBatch, String> {
+/// Schema shared by all emitted batches: dictionary-encoded dimension
+/// columns (tiny per-dimension string domains repeated over millions of
+/// rows compress to 4 bytes/row) plus a nullable f64 value column.
+fn long_schema(t: &PxTable) -> SchemaRef {
     let dims: Vec<&crate::model::PxVariable> = t.stub.iter().chain(t.headings.iter()).collect();
-    let n_rows = t.n_cells();
+    let mut fields: Vec<Field> = dims
+        .iter()
+        .map(|d| {
+            Field::new(
+                d.code.clone(),
+                DataType::Dictionary(
+                    std::boxed::Box::new(DataType::Int32),
+                    std::boxed::Box::new(DataType::Utf8),
+                ),
+                false,
+            )
+        })
+        .collect();
+    fields.push(Field::new(VALUE_COLUMN, DataType::Float64, true));
+    Arc::new(Schema::new(fields))
+}
 
-    // Odometer strides: the last dimension advances every row.
-    let mut strides = vec![1usize; dims.len()];
-    for d in (0..dims.len().saturating_sub(1)).rev() {
+/// Build one chunk of `CHUNK_ROWS` rows starting at `start`.
+///
+/// Odometer strides: the last dimension advances every row (PCAXIS
+/// DATA order); dictionary indices are written as Int32 keys.
+fn build_chunk(
+    t: &PxTable,
+    schema: SchemaRef,
+    start: usize,
+    n_rows_this_chunk: usize,
+) -> Result<RecordBatch, String> {
+    let dims: Vec<&crate::model::PxVariable> = t.stub.iter().chain(t.headings.iter()).collect();
+    let total_dims = dims.len();
+
+    // Strides over the whole table (constant across chunks).
+    let mut strides = vec![1usize; total_dims];
+    for d in (0..total_dims.saturating_sub(1)).rev() {
         strides[d] = strides[d + 1] * dims[d + 1].len();
     }
 
-    let mut fields = Vec::with_capacity(dims.len() + 1);
-    let mut columns: Vec<ArrayRef> = Vec::with_capacity(dims.len() + 1);
+    let mut columns: Vec<ArrayRef> = Vec::with_capacity(total_dims + 1);
 
     for (di, dim) in dims.iter().enumerate() {
-        let mut b = StringBuilder::new();
-        for row in 0..n_rows {
+        let mut keys = Int32Array::builder(n_rows_this_chunk);
+        for row in start..start + n_rows_this_chunk {
             let vi = (row / strides[di]) % dim.len();
-            b.append_value(&dim.values[vi]);
+            keys.append_value(vi as i32);
         }
-        fields.push(Field::new(dim.code.clone(), DataType::Utf8, false));
-        columns.push(Arc::new(b.finish()));
+        let values = StringArray::from_iter_values(dim.values.iter());
+        let dict = DictionaryArray::new(keys.finish(), Arc::new(values));
+        columns.push(Arc::new(dict));
     }
 
-    // Observation column: f64 with nulls for `..`/`...`.
-    fields.push(Field::new(VALUE_COLUMN, DataType::Float64, true));
-    columns.push(Arc::new(Float64Array::from_iter(t.data.iter().copied())));
+    let slice: Float64Array =
+        Float64Array::from_iter(t.data[start..start + n_rows_this_chunk].iter().copied());
+    columns.push(Arc::new(slice));
 
-    let schema = Arc::new(Schema::new(fields));
     RecordBatch::try_new(schema, columns).map_err(|e| format!("failed to build Arrow batch: {e}"))
 }
 
-/// PyO3 entry point: parse a .px file into (RecordBatch, metadata dict).
+/// PyO3 entry point: parse a .px file into (metadata dict, batch iterator).
+///
+/// The iterator yields RecordBatches of `CHUNK_ROWS` rows (last chunk may
+/// be short). Because the table model is fully materialized on the Rust
+/// side before emission, the iterator is cheap; consumers can lazily
+/// process/cow batches without holding the whole long frame at once.
 #[pyfunction]
-pub fn parse_px_file(
-    py: Python<'_>,
-    path: &str,
-) -> PyResult<(PyArrowType<RecordBatch>, Py<PyDict>)> {
+pub fn parse_px_file(py: Python<'_>, path: &str) -> PyResult<(Py<PyDict>, i64, Py<PyAny>)> {
     let bytes = std::fs::read(path)
         .map_err(|e| PyRuntimeError::new_err(format!("cannot read {path:?}: {e}")))?;
     let text = decode_px(&bytes);
     let table = parse_px(&text).map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
-    let batch = build_long_batch(&table).map_err(PyRuntimeError::new_err)?;
 
     let meta = PyDict::new(py);
     for (kw, entries) in &table.metadata {
         let entry_list = PyList::new(py, entry_values(entries))?;
         meta.set_item(kw, entry_list)?;
     }
-    Ok((PyArrowType(batch), meta.into()))
+
+    let n_rows = table.n_cells();
+    let schema = long_schema(&table);
+    let table = Arc::new(table);
+
+    // Collect chunks eagerly, then hand them to Python as a
+    // pyarrow.RecordBatchReader via the boxed-reader FFI bridge
+    // (arrow-pyarrow implements IntoPyArrow for Box<dyn RecordBatchReader
+    // + Send>, which streams batches across the boundary one at a time
+    // instead of materializing one giant batch).
+    let mut batches: Vec<Result<RecordBatch, ArrowError>> =
+        Vec::with_capacity(n_rows / CHUNK_ROWS + 1);
+    let mut start = 0usize;
+    while start < n_rows {
+        let take = CHUNK_ROWS.min(n_rows - start);
+        let chunk =
+            build_chunk(&table, schema.clone(), start, take).map_err(PyRuntimeError::new_err)?;
+        batches.push(Ok(chunk));
+        start += take;
+    }
+    let reader: Box<dyn arrow::record_batch::RecordBatchReader + Send> =
+        Box::new(RecordBatchIterator::new(batches.into_iter(), schema));
+    let iter_obj = PyArrowType(reader).into_pyobject(py)?;
+    Ok((meta.into(), n_rows as i64, iter_obj.into()))
 }
 
 /// Entries as Python lists (subkeys currently not exposed — see iter 3 notes).

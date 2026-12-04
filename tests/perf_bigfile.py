@@ -1,0 +1,38 @@
+"""Big-file performance measurement (152 MB / 67.1M-cell fixture).
+
+Not a pytest: too slow/heavy for the suite. Run manually:
+    .venv/bin/python tests/perf_bigfile.py
+"""
+
+import os
+import resource
+import time
+from pathlib import Path
+
+from pcaxispy import PxFile
+
+BIG = Path(__file__).parent / "data" / "px-x-0102010000_101.px"
+
+
+def main() -> None:
+    t0 = time.perf_counter()
+    px = PxFile(BIG)
+    t1 = time.perf_counter()
+    print(f"PARSE      : {t1 - t0:6.1f} s  ({px.n_rows} rows)")
+
+    t1 = time.perf_counter()
+    df = px.to_polars()
+    t2 = time.perf_counter()
+    print(f"TO_POLARS  : {t2 - t1:6.1f} s  ({len(df)} rows, {df.estimated_size('gb'):.2f} GB)")
+
+    t2 = time.perf_counter()
+    px.to_parquet("/tmp/big.parquet")
+    t3 = time.perf_counter()
+    print(f"TO_PARQUET : {t3 - t2:6.1f} s  ({os.path.getsize('/tmp/big.parquet') / 1e9:.2f} GB file)")
+
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6
+    print(f"PEAK RSS   : {peak:6.2f} GB")
+
+
+if __name__ == "__main__":
+    main()
