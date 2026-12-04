@@ -13,14 +13,33 @@ from . import _internal
 VALUE_COLUMN = "value"
 
 
+class Variable:
+    """One PCAXIS dimension.
+
+    Attributes:
+        name: Dimension name as declared in STUB/HEADING(S).
+        values: The dimension's value labels, in file order.
+        role: "stub" (defines rows) or "heading" (defines columns).
+    """
+
+    def __init__(self, name: str, values: list[str], role: str) -> None:
+        self.name = name
+        self.values = values
+        self.role = role
+
+    def __repr__(self) -> str:
+        return f"<Variable {self.name!r} ({self.role}, {len(self.values)} values)>"
+
+
 class PxFile:
     """A parsed PCAXIS (.px) file.
 
     Usage::
 
         px = PxFile("table.px")
-        px.metadata                      # raw keyword/value dict
-        df = px.to_polars()              # tidy: one row per observation
+        px.metadata                      # raw keyword/value dict (lossless)
+        px.variables                    # [Variable(...), ...]
+        df_long = px.to_polars()         # one row per observation
         wide = px.to_polars(wide_by="Year")  # spread one dimension
         px.to_csv("out.csv")
         px.to_parquet("out.parquet")
@@ -32,7 +51,9 @@ class PxFile:
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
-        metadata, n_rows, reader = _internal.native.parse_px_file(str(self.path))
+        metadata, n_rows, reader, variables = _internal.native.parse_px_file(
+            str(self.path)
+        )
         self._reader: pa.RecordBatchReader = reader
         # metadata maps keyword -> list of structured entries, where each
         # entry is {"subkeys": [...], "values": [...]} — lossless w.r.t.
@@ -48,9 +69,10 @@ class PxFile:
             for kw, entries in metadata.items()
         }
         self._schema: pa.Schema = self._reader.schema
-        self._variable_names: list[str] = [
-            c for c in self._schema.names if c != VALUE_COLUMN
+        self.variables: list[Variable] = [
+            Variable(v["name"], list(v["values"]), v["role"]) for v in variables
         ]
+        self._variable_names: list[str] = [v.name for v in self.variables]
         self._n_rows: int = int(n_rows)
 
     # ---- dimensions -------------------------------------------------
@@ -64,6 +86,12 @@ class PxFile:
     def n_rows(self) -> int:
         """Total observation count (exact, from the parsed dimensions)."""
         return self._n_rows
+
+    def _values_of(self, dim: str) -> list[str]:
+        for v in self.variables:
+            if v.name == dim:
+                return v.values
+        raise KeyError(dim)
 
     # ---- streaming --------------------------------------------------
 
@@ -92,7 +120,14 @@ class PxFile:
                 f"(available: {self.variable_names})"
             )
         index = [c for c in self._variable_names if c != wide_by]
-        return df.pivot(on=wide_by, index=index, values=VALUE_COLUMN)
+        wide = df.pivot(on=wide_by, index=index, values=VALUE_COLUMN)
+        # Pivot spreads columns in its own (lexical) order; restore the
+        # heading's file order, which matters for statistical tables.
+        wanted = self._values_of(wide_by)
+        return wide.select(
+            index
+            + [c for c in map(str, wanted) if c in set(wide.columns) - set(index)]
+        )
 
     def to_csv(self, path: str | Path, wide_by: str | None = None) -> None:
         self.to_polars(wide_by=wide_by).write_csv(str(path))

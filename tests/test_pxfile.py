@@ -57,6 +57,21 @@ class TestSyntheticFixture:
         row = wide.filter(pl.col("Region") == "South")
         assert row["2021"][0] is None
 
+    def test_wide_column_order_is_file_order(self, sample: PxFile) -> None:
+        # Heading values must keep their file order after the pivot,
+        # not polars' internal (lexical) spread order.
+        wide = sample.to_polars(wide_by="Year")
+        assert wide.columns == ["Region", "2020", "2021", "2022"]
+
+    def test_variables_exposure(self, sample: PxFile) -> None:
+        assert len(sample.variables) == 2
+        region = sample.variables[0]
+        assert region.name == "Region"
+        assert region.role == "stub"
+        assert region.values == ["North", "South", "East", "West"]
+        year = sample.variables[1]
+        assert year.role == "heading"
+
     def test_metadata(self, sample: PxFile) -> None:
         assert sample.metadata["TITLE"][0]["values"][0] == 'Sample table "demo";'
         assert sample.variable_names == ["Region", "Year"]

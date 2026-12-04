@@ -152,8 +152,12 @@ fn build_chunk(
 /// be short). Because the table model is fully materialized on the Rust
 /// side before emission, the iterator is cheap; consumers can lazily
 /// process/cow batches without holding the whole long frame at once.
+/// Return payload of `parse_px_file`: metadata dict, row count,
+/// RecordBatch reader, and variable descriptors.
+type ParseResult<'py> = PyResult<(Py<PyDict>, i64, Py<PyAny>, Bound<'py, PyList>)>;
+
 #[pyfunction]
-pub fn parse_px_file(py: Python<'_>, path: &str) -> PyResult<(Py<PyDict>, i64, Py<PyAny>)> {
+pub fn parse_px_file<'py>(py: Python<'py>, path: &str) -> ParseResult<'py> {
     let bytes = std::fs::read(path)
         .map_err(|e| PyRuntimeError::new_err(format!("cannot read {path:?}: {e}")))?;
     let text = decode_px(&bytes);
@@ -164,6 +168,10 @@ pub fn parse_px_file(py: Python<'_>, path: &str) -> PyResult<(Py<PyDict>, i64, P
         let entry_list = PyList::new(py, entry_dicts(py, entries)?)?;
         meta.set_item(kw, entry_list)?;
     }
+
+    // Per-variable descriptors: name, value labels, role.
+    // Built before the table is wrapped in Arc for the reader.
+    let vars = variable_dicts(py, &table)?;
 
     let n_rows = table.n_cells();
     let schema = long_schema(&table);
@@ -187,7 +195,24 @@ pub fn parse_px_file(py: Python<'_>, path: &str) -> PyResult<(Py<PyDict>, i64, P
     let reader: Box<dyn arrow::record_batch::RecordBatchReader + Send> =
         Box::new(RecordBatchIterator::new(batches.into_iter(), schema));
     let iter_obj = PyArrowType(reader).into_pyobject(py)?;
-    Ok((meta.into(), n_rows as i64, iter_obj.into()))
+    Ok((meta.into(), n_rows as i64, iter_obj.into(), vars))
+}
+
+/// Dimension descriptors as Python dicts:
+/// {"name": ..., "values": [...], "role": "stub"|"heading"},
+/// in declaration order (stubs first). Consumed by pcaxispy.Variable.
+fn variable_dicts<'py>(py: Python<'py>, t: &PxTable) -> PyResult<Bound<'py, PyList>> {
+    let out = PyList::empty(py);
+    for (role, dims) in [("stub", &t.stub), ("heading", &t.headings)] {
+        for d in dims.iter() {
+            let v = PyDict::new(py);
+            v.set_item("name", d.code.clone())?;
+            v.set_item("values", d.values.clone())?;
+            v.set_item("role", role)?;
+            out.append(v)?;
+        }
+    }
+    Ok(out)
 }
 
 /// Entries as structured dicts: {"subkeys": [...], "values": [...]}.
