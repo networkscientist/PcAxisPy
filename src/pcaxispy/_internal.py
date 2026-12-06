@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any
 
-def _load_native():
+
+def _load_native() -> Any:
     try:
         from . import _pcaxis as native
     except ImportError as exc:  # pragma: no cover
