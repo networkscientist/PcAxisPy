@@ -6,6 +6,26 @@ license = "CC-BY-4.0"
 description = "Rust core of PcaxisPy: PCAXIS (.px) parser producing Arrow record batches"
 publish = false
 
+# Source distribution hygiene: Cargo's include/exclude drives what
+# maturin packs into the Python sdist. Without this, every sdist
+# shipped ~31+ MB of fixtures, corpus files and stale wheels.
+exclude = [
+    "dist",
+    "tests",
+    "corpus",
+    "tools",
+    "examples",
+    "noxfile.py",
+    "Makefile",
+    ".pre-commit-config.yaml",
+    ".gitattributes",
+    ".gitignore",
+    "GUIDELINES.md",
+    "RELEASE.md",
+    "requirements.txt",
+    "pylock.toml",
+]
+
 [lib]
 name = "pcaxispy_core"
 crate-type = ["cdylib", "rlib"]
