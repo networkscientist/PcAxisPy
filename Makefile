@@ -13,8 +13,8 @@ version-check: ## Verify Cargo.toml and pyproject.toml versions match
 	else echo "VERSION MISMATCH: Cargo=$$c pyproject=$$p"; exit 1; fi
 
 check-secrets: ## Refuse staged secret material (token files, pypi-* strings)
-	@if git diff --cached --name-only | grep -qx '.testpypi-token'; then \
-		echo 'REFUSED: .testpypi-token is staged. Unstage it: git restore --staged .testpypi-token'; \
+	@if git diff --cached --name-only | grep -qx '~/.testpypi-token'; then \
+		echo 'REFUSED: ~/.testpypi-token is staged. Unstage it: git restore --staged ~/.testpypi-token'; \
 		exit 1; \
 	fi
 	@if git diff --cached -U0 | grep -E '^\+.*pypi-[A-Za-z0-9_-]{20,}' >/dev/null 2>&1; then \
@@ -59,14 +59,14 @@ dist-check: ## Validate dist/ artifacts with twine (offline metadata check)
 	uv run twine check dist/*
 
 publish-test: ## Upload dist/ artifacts to TestPyPI via uv publish (token file or env)
-	@if [ ! -f .testpypi-token ] && [ -z "$$UV_PUBLISH_TOKEN" ]; then \
-		echo "No .testpypi-token file and UV_PUBLISH_TOKEN not set."; \
+	@if [ ! -f ~/.testpypi-token ] && [ -z "$$UV_PUBLISH_TOKEN" ]; then \
+		echo "No ~/.testpypi-token file and UV_PUBLISH_TOKEN not set."; \
 		echo "Create a TestPyPI token: https://test.pypi.org/manage/account/token/"; \
-		echo "Store it in .testpypi-token (single line, no spaces) or export UV_PUBLISH_TOKEN."; \
+		echo "Store it in ~/.testpypi-token (single line, no spaces) or export UV_PUBLISH_TOKEN."; \
 		exit 1; \
 	fi
-	@if [ -f .testpypi-token ]; then \
-		TOKEN=$$(tr -d '[:space:]' < .testpypi-token); \
+	@if [ -f ~/.testpypi-token ]; then \
+		TOKEN=$$(tr -d '[:space:]' < ~/.testpypi-token); \
 		uv publish --token "$$TOKEN" \
 			--publish-url https://test.pypi.org/legacy/ \
 			--check-url https://test.pypi.org/simple/ \
