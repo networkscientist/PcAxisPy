@@ -1,9 +1,7 @@
 PY := .venv/bin/python
-MATURIN := .venv/bin/maturin
-TWINE := .venv/bin/twine
 PY_VERSIONS := 3.9 3.10 3.11 3.12 3.13
 
-.PHONY: gates wheels sdist dist-check clean-dist version-check corpus-check help
+.PHONY: gates wheels sdist dist-check clean-dist version-check corpus-check publish-test publish-test-dry help
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=": "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -48,7 +46,25 @@ sdist: ## Build the source distribution
 	uv build --sdist --out-dir dist
 
 dist-check: ## Validate dist/ artifacts with twine (offline metadata check)
-	$(TWINE) check dist/*
+	uv run twine check dist/*
+
+publish-test: ## Upload dist/ artifacts to TestPyPI via uv publish (token required)
+	@if [ -z "$$UV_PUBLISH_TOKEN" ]; then \
+		echo "UV_PUBLISH_TOKEN not set."; \
+		echo "Create a TestPyPI token: https://test.pypi.org/manage/account/token/"; \
+		echo "Then run: UV_PUBLISH_TOKEN=pypi-xxx make publish-test"; \
+		exit 1; \
+	fi
+	uv publish \
+		--publish-url https://test.pypi.org/legacy/ \
+		--check-url https://test.pypi.org/simple/ \
+		dist/*
+
+publish-test-dry: ## Dry run of the TestPyPI upload (no account needed)
+	uv publish --dry-run \
+		--publish-url https://test.pypi.org/legacy/ \
+		--check-url https://test.pypi.org/simple/ \
+		dist/*
 
 clean-dist: ## Remove build artifacts
 	rm -rf dist

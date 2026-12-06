@@ -40,34 +40,44 @@ This project uses calendar versioning: **`YYYY.MM.PATCH`** (e.g.
    git tag -a vX.Y.Z -m "PcaxisPy vX.Y.Z"
    ```
    With CalVer the tag reads e.g. `v2026.12.0`.
-6. **Publish as release artifacts** on Codeberg (once the repo is
-   pushed): create a release for the tag and attach everything from
-   `dist/`.
+6. **Publish as release artifacts** on GitHub: create a release for
+   the tag and attach everything from `dist/`.
 
-## TestPyPI publication (prepared, currently NOT connected)
+## TestPyPI publication (prepared via `uv publish`)
 
-When we decide to publish, the upload path is already wired:
+The upload runs locally with `uv publish` (no CI dependency).
+Account + token remain the only missing piece; everything else is
+wired into the Makefile:
 
 1. Create an account at https://test.pypi.org and generate an API
-   token (account settings). Configure `~/.pypirc`:
+   token scoped to the `pcaxispy` project
+   (https://test.pypi.org/manage/account/token/).
+2. Build and validate the artifacts first (steps 3-4 above:
+   `make clean-dist wheels sdist dist-check`).
+3. Optionally rehearse with no account at all:
    ```
-   [testpypi]
-   username = __token__
-   password = <token>
+   make publish-test-dry
    ```
-   Alternatively use Trusted Publishing once a Codeberg repository
-   exists (PyPI supports Codeberg as a Trusted Publisher forge).
-2. Upload:
+4. Upload (token passed via environment variable, never committed):
    ```
-   twine upload --repository testpypi dist/*
+   UV_PUBLISH_TOKEN=pypi-xxx make publish-test
    ```
-3. Verify install from TestPyPI in a fresh venv:
+   The target calls `uv publish --publish-url
+   https://test.pypi.org/legacy/ --check-url
+   https://test.pypi.org/simple/` — the check-url makes re-runs
+   idempotent (already-uploaded files are skipped).
+5. Verify install from TestPyPI in a fresh venv:
    ```
    uv venv .tpcheck && uv pip install --python .tpcheck \
        --index-url https://test.pypi.org/simple/ pcaxispy
    ```
 
-Public PyPI follows the same steps with the real index once the
+Note: Trusted Publishing (OIDC) does not apply to local uploads —
+it authenticates CI runners only, and requires a supported forge.
+Publication from the GitHub repo would use GitHub Actions with
+Trusted Publishing; local publication (this project's default)
+uses the token path above. Public PyPI follows the same steps with
+the real index (`https://upload.pypi.org/legacy/`) once the
 TestPyPI rehearsal has passed.
 
 ## Platform coverage notes
