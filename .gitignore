@@ -15,3 +15,5 @@ tests/data/px-x-0102010000_101.px
 .nox/
 tests/cover/
 tests/coverage_html_report/
+# requirements.txt and pylock.toml are tracked deliberately: the prek
+# pre-push hooks regenerate them whenever uv.lock/pyproject.toml change.
