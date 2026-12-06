@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "pcaxispy"
-version = "2026.12.0"
+version = "2026.12.1"
 description = "Fast PCAXIS (.px) parser with a Rust core and polars/pyarrow-backed dataframes"
 authors = [{ name = "Peter Zweifel" }]
 readme = "README.md"
