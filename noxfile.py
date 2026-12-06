@@ -27,7 +27,10 @@ def tests(session: nox.Session) -> None:
     # The tests import `pcaxispy` from the project source dir, so an
     # editable install of the compiled extension is enough.
     session.run('maturin', 'develop', '--release', external=True)
-    session.run('uv', 'run', 'pytest', 'tests/', '-q')
+    # Run pytest via THIS session's interpreter — not `uv run`, which
+    # would jump to the project .venv and defeat the per-version
+    # isolation this parametrized session exists to provide.
+    session.run('python', '-m', 'pytest', 'tests/', '-q')
 
 
 @nox.session(venv_backend='uv')
