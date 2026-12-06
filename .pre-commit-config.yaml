@@ -10,15 +10,15 @@ repos:
         entry: uv export --format requirements.txt --output-file requirements.txt
         language: system
         pass_filenames: false
+        stages: [ pre-commit ]
         files: ^(uv\.lock|pyproject\.toml)$
-        stages: [ pre-push ]
       - id: uv-export-pylock
         name: uv export pylock.toml
         entry: uv export --format pylock.toml --output-file pylock.toml
         language: system
         pass_filenames: false
+        stages: [ pre-commit ]
         files: ^(uv\.lock|pyproject\.toml)$
-        stages: [ pre-push ]
 
   - repo: local
     hooks:
