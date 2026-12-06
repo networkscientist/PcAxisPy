@@ -1,0 +1,646 @@
+[
+ {
+  "office": "Iceland",
+  "path": "/Efnahagur/thjodhagsspa/THJ07000.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Efnahagur/thjodhagsspa",
+  "table": "THJ07000.px",
+  "title": "Economic forecast 2025-2031"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Efnahagur/thjodhagsspa/THJ07100.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Efnahagur/thjodhagsspa",
+  "table": "THJ07100.px",
+  "title": "Indicators for the economic forecast 1998-2024"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Ibuar/mannfjoldaspa/MAN09010.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Ibuar/mannfjoldaspa",
+  "table": "MAN09010.px",
+  "title": "Population projection by age and sex 2026-2076 with confidence intervals , baseline scenario"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Ibuar/mannfjoldaspa/MAN09012.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Ibuar/mannfjoldaspa",
+  "table": "MAN09012.px",
+  "title": "Population projection by main indicators 2026-2076 with confidence intervals, baseline scenario"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Ibuar/mannfjoldaspa/MAN09110.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Ibuar/mannfjoldaspa",
+  "table": "MAN09110.px",
+  "title": "Population projection by age and sex 2026-2076 with confidence intervals , low growth scenario"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Ibuar/mannfjoldaspa/MAN09112.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Ibuar/mannfjoldaspa",
+  "table": "MAN09112.px",
+  "title": "Population projection by main indicators 2026-2076 with confidence intervals, low growth scenario"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Atvinnuvegir/ferdathjonusta/ferdaidnadurhagvisar/SAM02001.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Atvinnuvegir/ferdathjonusta/ferdaidnadurhagvisar",
+  "table": "SAM02001.px",
+  "title": "Passengers through Keflavik airport by citizenship and month 2002-2026"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Atvinnuvegir/ferdathjonusta/ferdaidnadurhagvisar/SAM08048.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Atvinnuvegir/ferdathjonusta/ferdaidnadurhagvisar",
+  "table": "SAM08048.px",
+  "title": "Aircraft movements at Keflavik airport 2017-2025 by Month and Flight Traffic"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Atvinnuvegir/ferdathjonusta/ferdaidnadurhagvisar/SAM08049.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Atvinnuvegir/ferdathjonusta/ferdaidnadurhagvisar",
+  "table": "SAM08049.px",
+  "title": "Rental cars by registration and months 2010-2026"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Atvinnuvegir/ferdathjonusta/ferdaidnadurhagvisar/SAM08050.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Atvinnuvegir/ferdathjonusta/ferdaidnadurhagvisar",
+  "table": "SAM08050.px",
+  "title": "VAT-turnover in activities related to tourism in Iceland 2016-"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Efnahagur/fjaropinber/fjarmal_almannatryggingar/THJ05421.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Efnahagur/fjaropinber/fjarmal_almannatryggingar",
+  "table": "THJ05421.px",
+  "title": "Social Security Funds receipts, outlays and finance accounts 1998-2025"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Efnahagur/fjaropinber/fjarmal_almannatryggingar/THJ05422.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Efnahagur/fjaropinber/fjarmal_almannatryggingar",
+  "table": "THJ05422.px",
+  "title": "Statement of Social Security Funds Operations 1998-2025"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Samfelag/domsmal/afbrot/DOM0501.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Samfelag/domsmal/afbrot",
+  "table": "DOM0501.px",
+  "title": "Number of offenses registerd by the police 1999-2015"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Samfelag/domsmal/afbrot/DOM0502.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Samfelag/domsmal/afbrot",
+  "table": "DOM0502.px",
+  "title": "Prisoners 1995-2013"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Samfelag/domsmal/afbrot/DOM0503.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Samfelag/domsmal/afbrot",
+  "table": "DOM0503.px",
+  "title": "Prisoners and reasons for prison sentence 1981-2013"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Samfelag/domsmal/domsmal/DOM0401.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Samfelag/domsmal/domsmal",
+  "table": "DOM0401.px",
+  "title": "Criminal cases Supreme Court Judgments 1991-2014"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Umhverfi/1_natturufar/1_landlysing/UMH01001.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Umhverfi/1_natturufar/1_landlysing",
+  "table": "UMH01001.px",
+  "title": "Several geographical data     "
+ },
+ {
+  "office": "Iceland",
+  "path": "/Umhverfi/1_natturufar/1_landlysing/UMH01101.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Umhverfi/1_natturufar/1_landlysing",
+  "table": "UMH01101.px",
+  "title": "Nature protection areas 1928-2020"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Umhverfi/1_natturufar/1_landlysing/UMH01111.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Umhverfi/1_natturufar/1_landlysing",
+  "table": "UMH01111.px",
+  "title": "Changes in territory designation between years 1990-2024"
+ },
+ {
+  "office": "Iceland",
+  "path": "/Umhverfi/1_natturufar/1_landlysing/UMH01201.px",
+  "url": "https://px.hagstofa.is/pxen/api/v1/en/Umhverfi/1_natturufar/1_landlysing",
+  "table": "UMH01201.px",
+  "title": "Administrative division of the country 1990-2011 "
+ },
+ {
+  "office": "Sweden",
+  "path": "/AM/AM7001/ArbKraftTillhSAPF",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/AM/AM7001",
+  "table": "ArbKraftTillhSAPF",
+  "title": "People aged 16–65 by disability, labour status, sex and study domain. Year 2023 - 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/AM/AM7001/InkomstSAPF",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/AM/AM7001",
+  "table": "InkomstSAPF",
+  "title": "People aged 16–65 by disability, income-based measure of poverty, sex and study domain. Year 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/AM/AM7001/SyssSektorSAPF",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/AM/AM7001",
+  "table": "SyssSektorSAPF",
+  "title": "Employed people aged 16–65 years by disability, sector, sex and study domain. Year 2023 - 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/AM/AM7001/SyssArbtidSAPF",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/AM/AM7001",
+  "table": "SyssArbtidSAPF",
+  "title": "Employed people aged 16–65 years by disability, weekly working hours, sex and study domain. Year 2023 - 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/BE/BE0701/LivslUtbLan",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/BE/BE0701",
+  "table": "LivslUtbLan",
+  "title": "Life tables by level of education, county, sex and age. Period 2012-2016 - 2021-2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/BE/BE0701/LivslUtbHushtyp",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/BE/BE0701",
+  "table": "LivslUtbHushtyp",
+  "title": "Life tables by level of education, type of household, sex and age. Year 2012 - 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/BE/BE0701/LivslUtbFland",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/BE/BE0701",
+  "table": "LivslUtbFland",
+  "title": "Life tables by level of education, region of birth, sex and age. Year 2012 - 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/EN/EN0120/LevFordonsgasM",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/EN/EN0120",
+  "table": "LevFordonsgasM",
+  "title": "Deliveries of natural gas and biomethane gas for transport (1 000 Nm3). Month 2012M01 - 2026M09"
+ },
+ {
+  "office": "Sweden",
+  "path": "/EN/EN0120/LevFlytFordonsgasM",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/EN/EN0120",
+  "table": "LevFlytFordonsgasM",
+  "title": "Deliveries of liquified natural gas and biomethane for transport (1000 kg). Month 2020M01 - 2026M09"
+ },
+ {
+  "office": "Sweden",
+  "path": "/EN/EN0120/LevFlytFordonsgasAr",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/EN/EN0120",
+  "table": "LevFlytFordonsgasAr",
+  "title": "Deliveries of liquified natural gas and biomethane for transport (1000 kg) by region and type of gas for transport. Year 2017 - 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/EN/EN0120/LevFordonsgasAr",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/EN/EN0120",
+  "table": "LevFordonsgasAr",
+  "title": "Deliveries of natural gas and biomethane gas for transport (1 000 Nm3) by region and type of gas for transport. Year 2009 - 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/FM/FM0002/KRITApubl1",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/FM/FM0002",
+  "table": "KRITApubl1",
+  "title": "Monetary Financial Institutions (MFI), lending to non-financial corporations by economic activity and enterprise size. Month 2019M07 - 2026M09"
+ },
+ {
+  "office": "Sweden",
+  "path": "/FM/FM0402/FinBalAr",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/FM/FM0402",
+  "table": "FinBalAr",
+  "title": "Balance sheet for financial enterprises by kind of  financial institute and item. Year 1996 - 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/FM/FM0402/FinResAr",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/FM/FM0402",
+  "table": "FinResAr",
+  "title": "Income statements for financial enterprises by kind of financial institute and item. Year 1996 - 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/FM/FM0501/FM0501Tab04",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/FM/FM0501",
+  "table": "FM0501Tab04",
+  "title": "Investment assets of Swedish insurance companies by kind of asset. Quarter 2007K3 - 2026K3"
+ },
+ {
+  "office": "Sweden",
+  "path": "/HA/HA0202/HA0202TjanstHKvN",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/HA/HA0202",
+  "table": "HA0202TjanstHKvN",
+  "title": "Trade in services, SEK millions, exports and imports by item. Quarter 1982K1 - 2026K3"
+ },
+ {
+  "office": "Sweden",
+  "path": "/HA/HA0202/HA0202TjanstHArN",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/HA/HA0202",
+  "table": "HA0202TjanstHArN",
+  "title": "Trade in services, SEK millions, exports and imports by item. Year 1982 - 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/HA/HA0202/HA0202TjLandKv",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/HA/HA0202",
+  "table": "HA0202TjLandKv",
+  "title": "Trade in services, SEK millions, exports and imports by country. Quarter 2004K1 - 2026K3"
+ },
+ {
+  "office": "Sweden",
+  "path": "/HA/HA0202/HA0202TjLandAr",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/HA/HA0202",
+  "table": "HA0202TjLandAr",
+  "title": "Trade in services, SEK millions, exports and imports by country. Year 2004 - 2025"
+ },
+ {
+  "office": "Sweden",
+  "path": "/HE/HE0000/HE0000Tab01",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/HE/HE0000",
+  "table": "HE0000Tab01",
+  "title": "Self-sufficiency by region, sex, age, region of birth and educational level. Year 2013 - 2024"
+ },
+ {
+  "office": "Sweden",
+  "path": "/HE/HE0000/HE0000Tab02",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/HE/HE0000",
+  "table": "HE0000Tab02",
+  "title": "Self-sufficiency by sex, age, region of birth, grounds for settlement and number of years in Sweden 2013 - 2024"
+ },
+ {
+  "office": "Sweden",
+  "path": "/HE/HE0000/HE0000Tab03",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/HE/HE0000",
+  "table": "HE0000Tab03",
+  "title": "Self-sufficient persons by sex, age, region of birth, labour market status and work-related income level. Year 2020 - 2024"
+ },
+ {
+  "office": "Sweden",
+  "path": "/HE/HE0000/HE0000Tab04N",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/HE/HE0000",
+  "table": "HE0000Tab04N",
+  "title": "Self-sufficiency by region (incl. RegSo), sex, age and region of birth.  Year 2013 - 2024"
+ },
+ {
+  "office": "Sweden",
+  "path": "/JO/JO0103/HusdjurK",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/JO/JO0103",
+  "table": "HusdjurK",
+  "title": "Livestock by municipality and type of animal. Year 1981, 1985, 1989-1995, 1999, 2003 1981 - 2007"
+ },
+ {
+  "office": "Sweden",
+  "path": "/JO/JO0103/HusdjurL",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/JO/JO0103",
+  "table": "HusdjurL",
+  "title": "Livestock by county/country and type of animal. Year 1981 - 2007"
+ },
+ {
+  "office": "Sweden",
+  "path": "/JO/JO0104/AkerArealGrodaK",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/JO/JO0104",
+  "table": "AkerArealGrodaK",
+  "title": "Use of arable land by municipality and crop. Year 1981, 1985, 1989–1995, 1999–2007 1981 - 2007"
+ },
+ {
+  "office": "Sweden",
+  "path": "/JO/JO0104/AkerArealGrodaL",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/JO/JO0104",
+  "table": "AkerArealGrodaL",
+  "title": "Use of arable land by county/country and crop. Year 1981 - 2007"
+ },
+ {
+  "office": "Sweden",
+  "path": "/ME/ME0116/C1EUvalNom",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/ME/ME0116",
+  "table": "C1EUvalNom",
+  "title": "Nominated, elected and not elected candidates in the elections to the European Parliament by sex. In numbers and percent. Election year 1995 - 2024"
+ },
+ {
+  "office": "Sweden",
+  "path": "/ME/ME0116/C2EUvalNomAlder",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/ME/ME0116",
+  "table": "C2EUvalNomAlder",
+  "title": "Nominated, elected and not elected candidates in elections to the European Parliament by sex and age. In numbers and percentage. Election year 1995 - 2024"
+ },
+ {
+  "office": "Sweden",
+  "path": "/ME/ME0116/C3EUvalNomLand",
+  "url": "https://api.scb.se/OV0104/v1/doris/en/ssd/ME/ME0116",
+  "table": "C3EUvalNomLand",
+  "title": "Nominated, elected and not elected candidates in the elections to the European Parliament by sex and born in Sweden/born abroad. In numbers and percent. Election year 1995 - 2024"
+ },
+ {
+  "office": "Norway",
+  "path": "/table/05283",
+  "url": "https://data.ssb.no/api/v0/no/table/05283",
+  "table": "05283",
+  "title": ""
+ },
+ {
+  "office": "Norway",
+  "path": "/table/07459",
+  "url": "https://data.ssb.no/api/v0/no/table/07459",
+  "table": "07459",
+  "title": ""
+ },
+ {
+  "office": "Norway",
+  "path": "/table/07902",
+  "url": "https://data.ssb.no/api/v0/no/table/07902",
+  "table": "07902",
+  "title": ""
+ },
+ {
+  "office": "Norway",
+  "path": "/table/08403",
+  "url": "https://data.ssb.no/api/v0/no/table/08403",
+  "table": "08403",
+  "title": ""
+ },
+ {
+  "office": "Norway",
+  "path": "/table/08659",
+  "url": "https://data.ssb.no/api/v0/no/table/08659",
+  "table": "08659",
+  "title": ""
+ },
+ {
+  "office": "Norway",
+  "path": "/table/09172",
+  "url": "https://data.ssb.no/api/v0/no/table/09172",
+  "table": "09172",
+  "title": ""
+ },
+ {
+  "office": "Norway",
+  "path": "/table/03013",
+  "url": "https://data.ssb.no/api/v0/no/table/03013",
+  "table": "03013",
+  "title": ""
+ },
+ {
+  "office": "Norway",
+  "path": "/table/10211",
+  "url": "https://data.ssb.no/api/v0/no/table/10211",
+  "table": "10211",
+  "title": ""
+ },
+ {
+  "office": "Norway",
+  "path": "/table/10841",
+  "url": "https://data.ssb.no/api/v0/no/table/10841",
+  "table": "10841",
+  "title": ""
+ },
+ {
+  "office": "Norway",
+  "path": "/table/11026",
+  "url": "https://data.ssb.no/api/v0/no/table/11026",
+  "table": "11026",
+  "title": ""
+ },
+ {
+  "office": "Norway",
+  "path": "/table/11556",
+  "url": "https://data.ssb.no/api/v0/no/table/11556",
+  "table": "11556",
+  "title": ""
+ },
+ {
+  "office": "Norway",
+  "path": "/table/12278",
+  "url": "https://data.ssb.no/api/v0/no/table/12278",
+  "table": "12278",
+  "title": ""
+ },
+ {
+  "office": "Finland",
+  "path": "/matk/117s.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/matk",
+  "table": "117s.px",
+  "title": "117s -- Accommodation establishment capacity by municipality, 1995-2026"
+ },
+ {
+  "office": "Finland",
+  "path": "/matk/11is.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/matk",
+  "table": "11is.px",
+  "title": "11is -- Accommodation establishment capacity by region, 1995-2026"
+ },
+ {
+  "office": "Finland",
+  "path": "/matk/11ix.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/matk",
+  "table": "11ix.px",
+  "title": "11ix -- Accommodation establishment monthly capacity and capacity utilization, 1995M01-2026M10"
+ },
+ {
+  "office": "Finland",
+  "path": "/matk/11iy.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/matk",
+  "table": "11iy.px",
+  "title": "11iy -- Accommodation establishment average annual capacity and capacity utilization, 1995-2026"
+ },
+ {
+  "office": "Finland",
+  "path": "/adopt/11lv.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/adopt",
+  "table": "11lv.px",
+  "title": "11lv -- Adoptions by country of birth, age group and sex of child and type of adoption, 1987-2025"
+ },
+ {
+  "office": "Finland",
+  "path": "/adopt/13qh.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/adopt",
+  "table": "13qh.px",
+  "title": "13qh -- Adoptions according to the parents of the adopted person, 1999-2025"
+ },
+ {
+  "office": "Finland",
+  "path": "/tilma/11ig.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/tilma",
+  "table": "11ig.px",
+  "title": "11ig -- Emissions into air by industry, 2008-2024"
+ },
+ {
+  "office": "Finland",
+  "path": "/ilma/12ib.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/ilma",
+  "table": "12ib.px",
+  "title": "12ib -- Number of passengers and cargo tonnes at domestic airports by month, 2019M01-2026M10"
+ },
+ {
+  "office": "Finland",
+  "path": "/ilma/12ii.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/ilma",
+  "table": "12ii.px",
+  "title": "12ii -- Number of passengers and cargo tonnes at domestic airports by year, 2019-2025"
+ },
+ {
+  "office": "Finland",
+  "path": "/mata/114s.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/mata",
+  "table": "114s.px",
+  "title": "114s -- Balance of payments, monthly, 2006M01-2026M09"
+ },
+ {
+  "office": "Finland",
+  "path": "/mata/12gf.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/mata",
+  "table": "12gf.px",
+  "title": "12gf -- Current account and capital account, monthly, 2006M01-2026M09"
+ },
+ {
+  "office": "Finland",
+  "path": "/mata/12gg.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/mata",
+  "table": "12gg.px",
+  "title": "12gg -- Current account and capital account by region, quarterly, 2006Q1-2026Q2"
+ },
+ {
+  "office": "Finland",
+  "path": "/mata/12gi.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/mata",
+  "table": "12gi.px",
+  "title": "12gi -- Financial account, monthly, 2006M01-2026M09"
+ },
+ {
+  "office": "Finland",
+  "path": "/kony/13fb.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/kony",
+  "table": "13fb.px",
+  "title": "13fb -- Bankruptcies monthly from 1986, 1986M01-2026M10"
+ },
+ {
+  "office": "Finland",
+  "path": "/kony/13fd.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/kony",
+  "table": "13fd.px",
+  "title": "13fd -- Bankruptcies monthly by legal form and industry, 2003M01-2026M10"
+ },
+ {
+  "office": "Finland",
+  "path": "/kony/13fe.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/kony",
+  "table": "13fe.px",
+  "title": "13fe -- Bankruptcies monthly by region and industry, 2003M01-2026M10"
+ },
+ {
+  "office": "Finland",
+  "path": "/kony/13ff.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/kony",
+  "table": "13ff.px",
+  "title": "13ff -- Bankruptcies annually by region, 2003-2025"
+ },
+ {
+  "office": "Finland",
+  "path": "/synt/12dj.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/synt",
+  "table": "12dj.px",
+  "title": "12dj -- Live births by sex, 1751-2025"
+ },
+ {
+  "office": "Finland",
+  "path": "/synt/12dk.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/synt",
+  "table": "12dk.px",
+  "title": "12dk -- Live births by marital status of mother, 1761-2025"
+ },
+ {
+  "office": "Finland",
+  "path": "/synt/12dl.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/synt",
+  "table": "12dl.px",
+  "title": "12dl -- Live births by month, 1900-2025"
+ },
+ {
+  "office": "Finland",
+  "path": "/synt/12dm.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/synt",
+  "table": "12dm.px",
+  "title": "12dm -- Live births by sex, birth order and age of mother (1-year), 1990-2025"
+ },
+ {
+  "office": "Finland",
+  "path": "/rki/118p.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/rki",
+  "table": "118p.px",
+  "title": "118p -- Building cost index by type of cost, monthly data, 1990M01-2026M10"
+ },
+ {
+  "office": "Finland",
+  "path": "/rki/11na.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/rki",
+  "table": "11na.px",
+  "title": "11na -- Building cost index by type of cost, annual data, 1990-2025"
+ },
+ {
+  "office": "Finland",
+  "path": "/rki/11np.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/rki",
+  "table": "11np.px",
+  "title": "11np -- Building cost index by type of building 2015=100, monthly data, 2015M01-2026M10"
+ },
+ {
+  "office": "Finland",
+  "path": "/rki/11nq.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/rki",
+  "table": "11nq.px",
+  "title": "11nq -- Building cost index by type of building 2015=100, annual data, 2015-2025"
+ },
+ {
+  "office": "Finland",
+  "path": "/raku/156f.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/raku",
+  "table": "156f.px",
+  "title": "156f -- New production of buildings and dwellings, 1995M01-2026M09"
+ },
+ {
+  "office": "Finland",
+  "path": "/raku/156g.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/raku",
+  "table": "156g.px",
+  "title": "156g -- Volume index of newbuilding (2020=100), 2000M01-2026M09"
+ },
+ {
+  "office": "Finland",
+  "path": "/raku/156h.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/raku",
+  "table": "156h.px",
+  "title": "156h -- Revision of annual changes in construction actions issued a building permit, 2025M09-2026M08"
+ },
+ {
+  "office": "Finland",
+  "path": "/raku/156i.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/raku",
+  "table": "156i.px",
+  "title": "156i -- Revision of annual changes in the volume index of newbuilding, 2025M09-2026M08"
+ },
+ {
+  "office": "Finland",
+  "path": "/bdem/156e.px",
+  "url": "https://statfin.stat.fi/PXWeb/api/v1/en/StatFin/bdem",
+  "table": "156e.px",
+  "title": "156e -- Registered new businesses by legal form, 2019Q1-2026Q3"
+ }
+]

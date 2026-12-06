@@ -305,7 +305,7 @@ impl Parser {
         loop {
             match self.next() {
                 Token::Raw(raw) => {
-                    let v = if raw == ".." || raw == "." || raw == "..." {
+                    let v = if raw == ".." || raw == "." || raw == "..." || raw == "-" {
                         None
                     } else {
                         Some(parse_number(&raw)?)
@@ -313,8 +313,9 @@ impl Parser {
                     out.push(v);
                 }
                 Token::Str(s) => {
-                    // Quoted data values: `".."`, `"..."` or a quoted number.
-                    let v = if s == ".." || s == "." || s == "..." || s.is_empty() {
+                    // Quoted data values: `".."`, `"..."`, `"-"` (Hagstofa),
+                    // `""` or a quoted number.
+                    let v = if s == ".." || s == "." || s == "..." || s == "-" || s.is_empty() {
                         None
                     } else {
                         Some(parse_number(s.trim())?)
@@ -432,6 +433,19 @@ VALUES("B")="b1";VALUES("C")="c1","c2";DATA=1 2 3 4;"#;
     fn catches_size_mismatch() {
         let bad = SAMPLE.replace("10 11 12", "10 11");
         assert!(parse_px(&bad).is_err());
+    }
+
+    #[test]
+    fn hyphen_is_missing_value() {
+        // Hagstofa (Iceland) uses bare and quoted `-` as nil markers
+        // (corpus/Iceland__DOM0401.px, 2026-12 harvest).
+        // 1 stub value x 4 heading values = 4 cells; `-` and quoted "-"
+        // are nil, the others parse.
+        let src = r#"STUB="A";VALUES("A")="a1";HEADING="B";
+VALUES("B")="b1","b2","b3","b4";DATA=1 - "-" 4;"#;
+        let t = parse_px(src).unwrap();
+        assert_eq!(t.n_cells(), 4);
+        assert_eq!(t.data, vec![Some(1.0), None, None, Some(4.0)]);
     }
 
     #[test]

@@ -15,5 +15,8 @@ tests/data/px-x-0102010000_101.px
 .nox/
 tests/cover/
 tests/coverage_html_report/
+# Downloaded corpus files are refreshable via tools/download_corpus.py;
+# only the manifest (record of the harvest) is tracked.
+corpus/*.px
 # requirements.txt and pylock.toml are tracked deliberately: the prek
 # pre-push hooks regenerate them whenever uv.lock/pyproject.toml change.

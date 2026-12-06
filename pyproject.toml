@@ -140,6 +140,10 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
     "S101",
     "B011",
 ]
+"tools/*" = [
+    "S310",  # URLs come from the curated SOURCES list, not user input
+    "PERF203",  # small loops, 0.3s politeness sleeps are intentional
+]
 "tests/perf_bigfile.py" = [
     "S108",  # fixed /tmp path is a deliberate dev-machine measurement target
 ]
