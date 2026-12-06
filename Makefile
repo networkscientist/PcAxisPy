@@ -3,7 +3,7 @@ MATURIN := .venv/bin/maturin
 TWINE := .venv/bin/twine
 PY_VERSIONS := 3.9 3.10 3.11 3.12 3.13
 
-.PHONY: gates wheels sdist dist-check clean-dist version-check help
+.PHONY: gates wheels sdist dist-check clean-dist version-check corpus-check help
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=": "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -14,6 +14,13 @@ version-check: ## Verify Cargo.toml and pyproject.toml versions match
 	if [ "$$c" = "$$p" ]; then echo "versions match: $$c"; \
 	else echo "VERSION MISMATCH: Cargo=$$c pyproject=$$p"; exit 1; fi
 
+corpus-check: ## Regression-parse every corpus .px file (if corpus present)
+	@if ls corpus/*.px >/dev/null 2>&1; then \
+		cargo run --release --example parse_check corpus/*.px; \
+	else \
+		echo "corpus/*.px not found - skipping (run tools/download_corpus.py to fetch)"; \
+	fi
+
 gates: version-check ## Full verification battery (fmt, clippy, cargo test, ty, mypy, pytest)
 	cargo fmt --check
 	cargo clippy -- -D warnings
@@ -21,6 +28,7 @@ gates: version-check ## Full verification battery (fmt, clippy, cargo test, ty, 
 	uv run ty check
 	uv run mypy
 	$(PY) -m pytest tests/
+	$(MAKE) corpus-check
 
 wheels: ## Build manylinux x86_64 wheels for all supported Python versions
 	@mkdir -p dist
