@@ -114,6 +114,8 @@ class PxFile:
         ``Categorical``.
         """
         df = pl.from_arrow(self.to_arrow())
+        if not isinstance(df, pl.DataFrame):
+            raise TypeError('expected a polars DataFrame from from_arrow')
         if wide_by is None:
             return df
         if wide_by not in self._variable_names:
@@ -123,6 +125,8 @@ class PxFile:
             )
         index = [c for c in self._variable_names if c != wide_by]
         wide = df.pivot(on=wide_by, index=index, values=VALUE_COLUMN)
+        if not isinstance(wide, pl.DataFrame):
+            raise TypeError('expected a polars DataFrame from pivot')
         # Pivot spreads columns in its own (lexical) order; restore the
         # heading's file order, which matters for statistical tables.
         wanted = self._values_of(wide_by)

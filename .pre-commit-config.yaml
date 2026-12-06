@@ -1,27 +1,47 @@
 default_stages: [ pre-commit ]
 repos:
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    # Ruff version — must match the `lint` dependency group in pyproject.toml.
-    rev: v0.17.6
+  - repo: local
     hooks:
-      # Run the linter.
-      - id: ruff-check
-        args: [ --fix ]
-      # Run the formatter.
-      - id: ruff-format
+      # Export lock artifacts before pushing: requirements.txt and
+      # pylock.toml are consumed by environments that cannot or
+      # should not use uv directly (CI without uv, docker builds).
+      - id: uv-export-requirements
+        name: uv export requirements.txt
+        entry: uv export --format requirements.txt --output-file requirements.txt
+        language: system
+        pass_filenames: false
+        files: ^(uv\.lock|pyproject\.toml)$
+        stages: [ pre-push ]
+      - id: uv-export-pylock
+        name: uv export pylock.toml
+        entry: uv export --format pylock.toml --output-file pylock.toml
+        language: system
+        pass_filenames: false
+        files: ^(uv\.lock|pyproject\.toml)$
+        stages: [ pre-push ]
 
-  - repo: https://github.com/astral-sh/uv-pre-commit
-    # uv version.
-    rev: 0.8.13
+  - repo: local
     hooks:
-      - id: uv-lock
-
-#  - repo: local
-#    hooks:
-#      - id: pytest
-#        stages: [ pre-push ]
-#        name: pytest
-#        entry: uv run pytest -n auto
-#        pass_filenames: false
-#        language: system
-#        types: [ python ]
+      # Type checking at pre-commit time so problems surface early.
+      - id: ty-check
+        name: ty check
+        entry: uv run ty check
+        language: system
+        pass_filenames: false
+        types: [ python ]
+        stages: [ pre-commit ]
+      - id: mypy-check
+        name: mypy
+        entry: uv run mypy
+        language: system
+        pass_filenames: false
+        types: [ python ]
+        stages: [ pre-commit ]
+      # nox gate battery (cargo fmt/clippy/test via the Makefile-free
+      # path) at push time.
+      - id: nox-gates
+        name: nox -s gates
+        entry: uv run nox -s gates
+        language: system
+        pass_filenames: false
+        stages: [ pre-push ]
