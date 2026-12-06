@@ -18,5 +18,8 @@ tests/coverage_html_report/
 # Downloaded corpus files are refreshable via tools/download_corpus.py;
 # only the manifest (record of the harvest) is tracked.
 corpus/*.px
+# TestPyPI upload token, read by `make publish-test` via --token.
+# Never commit. The check-secrets gate step also blocks it staged.
+.testpypi-token
 # requirements.txt and pylock.toml are tracked deliberately: the prek
 # pre-push hooks regenerate them whenever uv.lock/pyproject.toml change.

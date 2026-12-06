@@ -58,10 +58,17 @@ wired into the Makefile:
    ```
    make publish-test-dry
    ```
-4. Upload (token passed via environment variable, never committed):
-   ```
-   UV_PUBLISH_TOKEN=pypi-xxx make publish-test
-   ```
+4. Upload using the token file (preferred) or the environment:
+   - Store the token in `.testpypi-token` (single line, no spaces;
+     gitignored, never committed — the `check-secrets` gate step
+     refuses it staged or in a staged diff):
+     ```
+     echo 'pypi-xxxx...' > .testpypi-token
+     make publish-test
+     ```
+   - Or without the file: `UV_PUBLISH_TOKEN=pypi-xxx make publish-test`
+     Both paths pass the token to `uv publish --token` directly;
+     the token never appears in shell history via the file path.
    The target calls `uv publish --publish-url
    https://test.pypi.org/legacy/ --check-url
    https://test.pypi.org/simple/` — the check-url makes re-runs
