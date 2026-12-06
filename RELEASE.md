@@ -4,10 +4,22 @@ Manual, local-first release checklist. No CI yet; everything runs on
 the dev machine. Designed so a future CI pipeline calls the same
 targets unchanged.
 
+## Versioning scheme: CalVer
+
+This project uses calendar versioning: **`YYYY.MM.PATCH`** (e.g.
+`2026.12.0`). Released today as `2026.12.0`.
+
+- The date parts track the release month (UTC).
+- Multiple releases within the same month increment PATCH:
+  `2026.12.1`, `2026.12.2`, ...
+- The scheme is simultaneously valid SemVer (major=YYYY) and PEP 440,
+  so `Cargo.toml` and `pyproject.toml` accept it unchanged.
+
 ## Every release
 
 1. **Bump version** in both `Cargo.toml` (`[package] version`) and
    `pyproject.toml` (`[project] version`). Keep them identical.
+   Scheme: `YYYY.MM.PATCH` (see above).
 2. **Run the full gate battery**:
    ```
    nox -s gates && nox -s tests
@@ -27,6 +39,7 @@ targets unchanged.
    ```
    git tag -a vX.Y.Z -m "PcaxisPy vX.Y.Z"
    ```
+   With CalVer the tag reads e.g. `v2026.12.0`.
 6. **Publish as release artifacts** on Codeberg (once the repo is
    pushed): create a release for the tag and attach everything from
    `dist/`.

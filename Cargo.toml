@@ -1,6 +1,6 @@
 [package]
 name = "pcaxispy-core"
-version = "0.1.0"
+version = "2026.12.0"
 edition = "2024"
 license = "CC-BY-4.0"
 description = "Rust core of PcaxisPy: PCAXIS (.px) parser producing Arrow record batches"

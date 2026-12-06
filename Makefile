@@ -3,12 +3,18 @@ MATURIN := .venv/bin/maturin
 TWINE := .venv/bin/twine
 PY_VERSIONS := 3.9 3.10 3.11 3.12 3.13
 
-.PHONY: gates wheels sdist dist-check clean-dist help
+.PHONY: gates wheels sdist dist-check clean-dist version-check help
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=": "}; {printf "  %-14s %s\n", $$1, $$2}'
 
-gates: ## Full verification battery (fmt, clippy, cargo test, ty, mypy, pytest)
+version-check: ## Verify Cargo.toml and pyproject.toml versions match
+	@c=$$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2); \
+	p=$$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2); \
+	if [ "$$c" = "$$p" ]; then echo "versions match: $$c"; \
+	else echo "VERSION MISMATCH: Cargo=$$c pyproject=$$p"; exit 1; fi
+
+gates: version-check ## Full verification battery (fmt, clippy, cargo test, ty, mypy, pytest)
 	cargo fmt --check
 	cargo clippy -- -D warnings
 	cargo test
