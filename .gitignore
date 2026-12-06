@@ -9,8 +9,9 @@ build/
 .ipynb_checkpoints/
 tests/data/px-x-0102010000_101.px
 .idea/
-dist/
 .build-*/
 .smoke/
 .tpcheck/
 .nox/
+tests/cover/
+tests/coverage_html_report/

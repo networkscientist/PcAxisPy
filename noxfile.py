@@ -15,24 +15,24 @@ Usage:
 
 import nox
 
-nox.options.default_venv_backend = "uv"
+nox.options.default_venv_backend = 'uv'
 
-SUPPORTED_PYTHONS = ["3.9", "3.10", "3.11", "3.12", "3.13"]
+SUPPORTED_PYTHONS = ['3.9', '3.10', '3.11', '3.12', '3.13']
 
 
-@nox.session(name="tests", python=SUPPORTED_PYTHONS, venv_backend="uv")
+@nox.session(name='tests', python=SUPPORTED_PYTHONS, venv_backend='uv')
 def tests(session: nox.Session) -> None:
     """Build the extension and run the pytest suite (parametrized 3.9-3.13)."""
-    session.install("maturin", "polars", "pyarrow", "pytest")
+    session.install('maturin', 'polars', 'pyarrow', 'pytest')
     # The tests import `pcaxispy` from the project source dir, so an
     # editable install of the compiled extension is enough.
-    session.run("maturin", "develop", "--release", external=True)
-    session.run("python", "-m", "pytest", "tests/", "-q")
+    session.run('maturin', 'develop', '--release', external=True)
+    session.run('uv', 'run', 'pytest', 'tests/', '-q')
 
 
-@nox.session(venv_backend="uv")
+@nox.session(venv_backend='uv')
 def gates(session: nox.Session) -> None:
     """Rust verification battery: fmt, clippy (deny warnings), cargo test."""
-    session.run("cargo", "fmt", "--check", external=True)
-    session.run("cargo", "clippy", "--", "-D", "warnings", external=True)
-    session.run("cargo", "test", external=True)
+    session.run('cargo', 'fmt', '--check', external=True)
+    session.run('cargo', 'clippy', '--', '-D', 'warnings', external=True)
+    session.run('cargo', 'test', external=True)

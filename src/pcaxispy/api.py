@@ -10,7 +10,7 @@ import pyarrow as pa
 
 from . import _internal
 
-VALUE_COLUMN = "value"
+VALUE_COLUMN = 'value'
 
 
 class Variable:
@@ -28,7 +28,7 @@ class Variable:
         self.role = role
 
     def __repr__(self) -> str:
-        return f"<Variable {self.name!r} ({self.role}, {len(self.values)} values)>"
+        return f'<Variable {self.name!r} ({self.role}, {len(self.values)} values)>'
 
 
 class PxFile:
@@ -62,9 +62,9 @@ class PxFile:
         self.metadata: dict[str, list[dict[str, list[str] | str]]] = {
             kw: [
                 {
-                    "subkeys": list(entry["subkeys"]),
-                    "values": list(entry["values"]),
-                    "language": entry["language"],
+                    'subkeys': list(entry['subkeys']),
+                    'values': list(entry['values']),
+                    'language': entry['language'],
                 }
                 for entry in entries
             ]
@@ -72,7 +72,7 @@ class PxFile:
         }
         self._schema: pa.Schema = self._reader.schema
         self.variables: list[Variable] = [
-            Variable(v["name"], list(v["values"]), v["role"]) for v in variables
+            Variable(v['name'], list(v['values']), v['role']) for v in variables
         ]
         self._variable_names: list[str] = [v.name for v in self.variables]
         self._n_rows: int = int(n_rows)
@@ -118,8 +118,8 @@ class PxFile:
             return df
         if wide_by not in self._variable_names:
             raise ValueError(
-                f"wide_by={wide_by!r} is not a dimension of this table "
-                f"(available: {self.variable_names})"
+                f'wide_by={wide_by!r} is not a dimension of this table '
+                f'(available: {self.variable_names})'
             )
         index = [c for c in self._variable_names if c != wide_by]
         wide = df.pivot(on=wide_by, index=index, values=VALUE_COLUMN)
@@ -127,8 +127,7 @@ class PxFile:
         # heading's file order, which matters for statistical tables.
         wanted = self._values_of(wide_by)
         return wide.select(
-            index
-            + [c for c in map(str, wanted) if c in set(wide.columns) - set(index)]
+            index + [c for c in map(str, wanted) if c in set(wide.columns) - set(index)]
         )
 
     def to_csv(self, path: str | Path, wide_by: str | None = None) -> None:
@@ -140,6 +139,6 @@ class PxFile:
     def __repr__(self) -> str:
         n = self._n_rows
         return (
-            f"<PxFile {self.path.name!r}: "
-            f"{len(self._variable_names)} dimensions, {n} rows>"
+            f'<PxFile {self.path.name!r}: '
+            f'{len(self._variable_names)} dimensions, {n} rows>'
         )

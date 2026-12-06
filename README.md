@@ -23,15 +23,15 @@ newer interpreters resolve newer versions from the same specifiers.
 ```python
 from pcaxispy import PxFile
 
-px = PxFile("table.px")
-px.metadata                       # raw keyword/value dict (lossless)
-px.variable_names                 # dimension names in file order
-px.variables                      # name, values, role (stub/heading)
-px.n_rows                         # observation count
-df_long = px.to_polars()          # one row per observation
-df_wide = px.to_polars(wide_by="Year")  # spread one dimension
-px.to_csv("out.csv")
-px.to_parquet("out.parquet")
+px = PxFile('table.px')
+px.metadata  # raw keyword/value dict (lossless)
+px.variable_names  # dimension names in file order
+px.variables  # name, values, role (stub/heading)
+px.n_rows  # observation count
+df_long = px.to_polars()  # one row per observation
+df_wide = px.to_polars(wide_by='Year')  # spread one dimension
+px.to_csv('out.csv')
+px.to_parquet('out.parquet')
 ```
 
 Dimension columns are dictionary-encoded over the FFI boundary and
@@ -44,10 +44,10 @@ statistical offices ship Finnish/Swedish/English, Swiss ones
 German/French/Italian/English. `PxFile` selects one via `language=`:
 
 ```python
-px_sv = PxFile("statfin.px", language="sv")
-px_sv.variable_names              # ["Uppgifter", "År"] — translated
-df = px_sv.to_polars()            # column names and value labels
-                                  # follow the selected language
+px_sv = PxFile('statfin.px', language='sv')
+px_sv.variable_names  # ["Uppgifter", "År"] — translated
+df = px_sv.to_polars()  # column names and value labels
+# follow the selected language
 ```
 
 Behavior:
@@ -71,7 +71,7 @@ Behavior:
 files, stream batch-by-batch instead:
 
 ```python
-for batch in px.iter_batches():     # pyarrow.RecordBatch, 2^18 rows each
+for batch in px.iter_batches():  # pyarrow.RecordBatch, 2^18 rows each
     process(batch)
 ```
 
