@@ -125,7 +125,7 @@ impl<'a> Lexer<'a> {
                     return Err(LexError {
                         line,
                         message: format!("unexpected character `{other}`"),
-                    })
+                    });
                 }
             };
             out.push(tok);
@@ -210,13 +210,13 @@ impl<'a> Lexer<'a> {
                     return Err(LexError {
                         line: self.line,
                         message: format!("unexpected character `{other}` in subkey list"),
-                    })
+                    });
                 }
                 None => {
                     return Err(LexError {
                         line: self.line,
                         message: "unterminated subkey list".into(),
-                    })
+                    });
                 }
             }
         }
@@ -249,7 +249,7 @@ impl<'a> Lexer<'a> {
                     return Err(LexError {
                         line: start_line,
                         message: "unterminated string".into(),
-                    })
+                    });
                 }
             }
         }

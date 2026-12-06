@@ -31,15 +31,15 @@ impl From<LexError> for ParseError {
 /// Split a lexed keyword into its base form and language suffix.
 /// `NOTE[sv]` -> ("NOTE", Some("sv")); `TITLE` -> ("TITLE", None).
 fn split_lang_suffix(full: &str) -> (String, Option<String>) {
-    if let Some(open) = full.find('[') {
-        if let Some(close) = full.rfind(']') {
-            if close == full.len() - 1 && open < close {
-                let base = &full[..open];
-                let lang = full[open + 1..close].to_lowercase();
-                if !lang.is_empty() {
-                    return (base.to_string(), Some(lang));
-                }
-            }
+    if let Some(open) = full.find('[')
+        && let Some(close) = full.rfind(']')
+        && close == full.len() - 1
+        && open < close
+    {
+        let base = &full[..open];
+        let lang = full[open + 1..close].to_lowercase();
+        if !lang.is_empty() {
+            return (base.to_string(), Some(lang));
         }
     }
     (full.to_string(), None)
@@ -108,11 +108,11 @@ impl Parser {
                 Token::Eof => break,
                 Token::Keyword(raw_kw) => {
                     self.next(); // consume keyword
-                                 // Split `KEYWORD[lang]` into base keyword + language.
-                                 // Keywords are case-insensitive per the PX spec:
-                                 // canonicalize to uppercase for dispatch and for the
-                                 // metadata key (bare *values* stay case-preserved —
-                                 // the lexer no longer uppercases them).
+                    // Split `KEYWORD[lang]` into base keyword + language.
+                    // Keywords are case-insensitive per the PX spec:
+                    // canonicalize to uppercase for dispatch and for the
+                    // metadata key (bare *values* stay case-preserved —
+                    // the lexer no longer uppercases them).
                     let (kw, lang) = split_lang_suffix(&raw_kw);
                     let kw = kw.to_uppercase();
                     let subkeys = match self.peek() {
@@ -192,17 +192,17 @@ impl Parser {
                     return Err(ParseError {
                         line: 0,
                         message: format!("expected keyword, got {t:?}"),
-                    })
+                    });
                 }
             }
         }
 
         // Re-resolve STUB/HEADINGS now that all VALUES clauses are known.
         for d in stub.iter_mut().chain(headings.iter_mut()) {
-            if d.values.is_empty() {
-                if let Some(v) = values_map.get(&d.code) {
-                    d.values = v.clone();
-                }
+            if d.values.is_empty()
+                && let Some(v) = values_map.get(&d.code)
+            {
+                d.values = v.clone();
             }
         }
 
@@ -214,18 +214,18 @@ impl Parser {
             let translate =
                 |dims: &mut [PxVariable],
                  langs: &std::collections::HashMap<String, Vec<String>>| {
-                    if let Some(names) = langs.get(&lang) {
-                        if names.len() == dims.len() {
-                            for (d, name) in dims.iter_mut().zip(names.iter()) {
-                                if let Some(vals) = values_map.get(name) {
-                                    d.code = name.clone();
-                                    d.values = vals.clone();
-                                }
-                                // else: keep default name+values (fallback).
+                    if let Some(names) = langs.get(&lang)
+                        && names.len() == dims.len()
+                    {
+                        for (d, name) in dims.iter_mut().zip(names.iter()) {
+                            if let Some(vals) = values_map.get(name) {
+                                d.code = name.clone();
+                                d.values = vals.clone();
                             }
+                            // else: keep default name+values (fallback).
                         }
-                        // Length mismatch -> keep defaults entirely.
                     }
+                    // Length mismatch -> keep defaults entirely.
                 };
             translate(&mut stub, &stub_langs);
             translate(&mut headings, &headings_langs);
@@ -287,7 +287,7 @@ impl Parser {
                     return Err(ParseError {
                         line: 0,
                         message: format!("unexpected token {t:?} in metadata value"),
-                    })
+                    });
                 }
             }
         }
@@ -347,7 +347,7 @@ impl Parser {
                         message: "DATA section ended without a terminating `;` \
                                  (truncated file?)"
                             .into(),
-                    })
+                    });
                 }
                 t => {
                     return Err(ParseError {
@@ -356,7 +356,7 @@ impl Parser {
                             "unsupported token in DATA ({t:?}); \
                              KEYWORD=CELLS compressed DATA is not supported"
                         ),
-                    })
+                    });
                 }
             }
         }
