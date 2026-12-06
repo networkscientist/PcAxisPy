@@ -8,10 +8,12 @@ PY_VERSIONS := 3.9 3.10 3.11 3.12 3.13
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=": "}; {printf "  %-14s %s\n", $$1, $$2}'
 
-gates: ## Run the full verification battery (fmt, clippy, cargo test, pytest)
+gates: ## Full verification battery (fmt, clippy, cargo test, ty, mypy, pytest)
 	cargo fmt --check
 	cargo clippy -- -D warnings
 	cargo test
+	uv run ty check
+	uv run mypy
 	$(PY) -m pytest tests/
 
 wheels: ## Build manylinux x86_64 wheels for all supported Python versions
