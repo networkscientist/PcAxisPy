@@ -33,6 +33,7 @@ dependencies = [
 
 [dependency-groups]
 ci = [
+    "maturin>=1.16.0",
     "prek>=0.6.0",
 ]
 dev = [
