@@ -30,7 +30,7 @@ impl From<LexError> for ParseError {
 
 /// Split a lexed keyword into its base form and language suffix.
 /// `NOTE[sv]` -> ("NOTE", Some("sv")); `TITLE` -> ("TITLE", None).
-fn split_lang_suffix(full: &str) -> (String, Option<String>) {
+pub(crate) fn split_lang_suffix(full: &str) -> (String, Option<String>) {
     if let Some(open) = full.find('[')
         && let Some(close) = full.rfind(']')
         && close == full.len() - 1
@@ -81,7 +81,7 @@ enum DataMode {
 
 /// Accumulates metadata-side parse state, shared by the vector parser
 /// and the streaming parser so semantics stay identical (issue #5).
-struct MetaState {
+pub(crate) struct MetaState {
     metadata: std::collections::BTreeMap<String, Vec<MetaEntry>>,
     stub: Vec<PxVariable>,
     headings: Vec<PxVariable>,
@@ -94,7 +94,7 @@ struct MetaState {
 }
 
 impl MetaState {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             metadata: std::collections::BTreeMap::new(),
             stub: Vec::new(),
@@ -107,7 +107,7 @@ impl MetaState {
 
     /// Absorb one `KEYWORD[lang](subkeys)=values;` clause. Returns
     /// true when the keyword was DATA (caller drives its value loop).
-    fn absorb(
+    pub(crate) fn absorb(
         &mut self,
         kw: String,
         lang: Option<String>,
@@ -171,7 +171,7 @@ impl MetaState {
 
     /// Re-resolve STUB/HEADINGS VALUES attachments and apply language
     /// translation; consumes self into the table skeleton.
-    fn finalize(
+    pub(crate) fn finalize(
         mut self,
         language: Option<String>,
         data: Vec<Option<f64>>,

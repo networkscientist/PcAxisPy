@@ -275,7 +275,7 @@ mod tests {
 // Phase 3: token source over the chunk stream.
 // ---------------------------------------------------------------------------
 
-use crate::lexer::{LexError, Lexer, Token};
+use crate::lexer::{Lexer, Token};
 
 /// A pull-lexer over the decoded chunk stream.
 ///
@@ -309,7 +309,11 @@ impl FedLexer {
 
     /// Append the next decoded chunk to the carry, compacting first
     /// (drain the consumed prefix) so the carry stays bounded.
+    /// Returns false at EOF.
     fn pull_more(&mut self) -> Result<bool, StreamError> {
+        if self.eof {
+            return Ok(false);
+        }
         match self.chunks.next_chunk()? {
             Some(chunk) => {
                 if self.pos > 0 {
@@ -330,7 +334,6 @@ impl FedLexer {
     pub fn next_token(&mut self) -> Result<Token, StreamError> {
         loop {
             if self.pos >= self.carry.len() {
-                // Carry exhausted: fetch more or report EOF.
                 if !self.pull_more()? {
                     return Ok(Token::Eof);
                 }
@@ -339,39 +342,72 @@ impl FedLexer {
             let mut lex = Lexer::new(&self.carry[self.pos..]);
             let looked = lex.next_token();
             let consumed = lex.offset();
+            let ended_at_carry_end = self.pos + consumed >= self.carry.len();
             match looked {
+                Ok(Token::Eof) => {
+                    // Remainder was whitespace (or empty). If not at
+                    // EOF, more data may follow: do not advance past
+                    // the whitespace permanently (re-skipping is
+                    // cheap), just fetch the next chunk.
+                    if !self.eof && !self.pull_more()? {
+                        return Ok(Token::Eof);
+                    }
+                    if self.eof {
+                        // Consume trailing whitespace and report EOF.
+                        self.pos = self.carry.len();
+                        return Ok(Token::Eof);
+                    }
+                    continue;
+                }
                 Ok(tok) => {
-                    if consumed == 0 && !self.eof {
-                        // Token cannot complete within the carry
-                        // (only possible for Token::Eof at the carry
-                        // end): fetch more data and retry.
-                        if !self.pull_more()? {
-                            return Ok(Token::Eof);
-                        }
-                        continue;
+                    if consumed == 0 {
+                        return Err(StreamError::Encoding("lexer made no progress".into()));
                     }
                     self.pos += consumed;
                     return Ok(tok);
                 }
-                Err(LexError { .. }) if !self.eof && consumed == 0 => {
-                    // Unterminated token at the carry boundary (e.g. a
-                    // quoted string cut mid-flight): more data may
-                    // complete it.
-                    if !self.pull_more()? {
-                        // EOF reached: surface the original error.
-                        let mut lex = Lexer::new(&self.carry[self.pos..]);
-                        return match lex.next_token() {
-                            Ok(t) => {
-                                self.pos += lex.offset();
-                                Ok(t)
-                            }
-                            Err(e) => Err(StreamError::Encoding(e.to_string())),
-                        };
+                Err(e) => {
+                    // An error raised exactly at the carry end may be
+                    // an unterminated token awaiting more data (e.g. a
+                    // quoted string cut in flight). Mid-carry errors
+                    // are real.
+                    if !self.eof && ended_at_carry_end {
+                        if !self.pull_more()? {
+                            return Err(StreamError::Encoding(e.to_string()));
+                        }
+                        continue;
                     }
-                    continue;
+                    return Err(StreamError::Encoding(e.to_string()));
                 }
-                Err(e) => return Err(StreamError::Encoding(e.to_string())),
             }
+        }
+    }
+
+    /// Like [`Self::next_token`], but refuses to accept a *possibly
+    /// extensible* token (numeric raw values, keywords) that ends
+    /// exactly at the carry end while more data remains: the next
+    /// chunk could continue the token (`1.`|`23`, `KE`|`YWORDS(...)`),
+    /// so rewind and re-lex after appending. Terminates because each
+    /// retry appends at least one more character.
+    pub fn next_extensible_token(&mut self) -> Result<Token, StreamError> {
+        loop {
+            let pos_before = self.pos;
+            let tok = self.next_token()?;
+            let extensible = matches!(tok, Token::Raw(_) | Token::Keyword(_));
+            if extensible && !self.eof && self.pos >= self.carry.len() {
+                self.pos = pos_before;
+                if !self.pull_more()? {
+                    // Hit EOF mid-retry: accept the token as lexed.
+                    let mut lex = Lexer::new(&self.carry[pos_before..]);
+                    let t = lex
+                        .next_token()
+                        .map_err(|e| StreamError::Encoding(e.to_string()))?;
+                    self.pos = pos_before + lex.offset();
+                    return Ok(t);
+                }
+                continue;
+            }
+            return Ok(tok);
         }
     }
 }
@@ -405,6 +441,300 @@ mod fed_tests {
             }
         }
         assert_eq!(toks.len(), 15); // STUB = "A" ; VALUES ( "A" ) = "a1" ; DATA = 1 2 3 (15 tokens)
+        std::fs::remove_file(&path).ok();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3c: streaming parse driver over FedLexer.
+// ---------------------------------------------------------------------------
+
+use crate::model::{MetaEntry, PxTable, PxVariable};
+use crate::parser::{MetaState, split_lang_suffix};
+
+/// A streaming metadata parse over a .px file.
+///
+/// Reads only the keyword section; on reaching DATA it consumes
+/// exactly the `=` and then STOPS — the caller decides what to do with
+/// the DATA value stream (count and discard for metadata-only use,
+/// or hand the FedLexer to a batch reader for incremental emission).
+/// Trailing keywords after DATA are rejected with a clear error
+/// (pragmatic simplification agreed in issue #5; the real corpus has
+/// DATA last).
+pub struct PxStreamParser {
+    fed: FedLexer,
+    meta: MetaState,
+    language: Option<String>,
+    /// One-token pushback for the `;` lookahead rule.
+    pushback: Option<Token>,
+}
+
+impl PxStreamParser {
+    pub fn new(path: &str, language: Option<&str>) -> Result<Self, StreamError> {
+        Ok(Self {
+            fed: FedLexer::new(path)?,
+            meta: MetaState::new(),
+            language: language.map(|l| l.to_lowercase()),
+            pushback: None,
+        })
+    }
+
+    fn next_tok(&mut self) -> Result<Token, StreamError> {
+        if let Some(t) = self.pushback.take() {
+            return Ok(t);
+        }
+        self.fed.next_extensible_token()
+    }
+
+    /// Parse metadata clauses until DATA is reached. Returns the
+    /// FedLexer-positioned parser with `=` consumed after DATA.
+    pub fn parse_metadata(mut self) -> Result<Self, StreamError> {
+        loop {
+            let raw_kw = match self.next_tok()? {
+                Token::Eof => return Err(StreamError::Encoding("no DATA section found".into())),
+                Token::Keyword(k) => k,
+                t => {
+                    return Err(StreamError::Encoding(format!(
+                        "expected keyword, got {t:?}"
+                    )));
+                }
+            };
+            let (kw, lang) = split_lang_suffix(&raw_kw);
+            let kw_up = kw.to_uppercase();
+            // Optional subkeys, then the mandatory `=`.
+            let subkeys = match self.next_tok()? {
+                Token::Subkeys(s) => {
+                    match self.next_tok()? {
+                        Token::Equals => {}
+                        t => {
+                            return Err(StreamError::Encoding(format!(
+                                "expected `=` after keyword {kw_up}, got {t:?}"
+                            )));
+                        }
+                    }
+                    s
+                }
+                Token::Equals => Vec::new(),
+                t => {
+                    return Err(StreamError::Encoding(format!(
+                        "expected `=` after keyword {kw_up}, got {t:?}"
+                    )));
+                }
+            };
+            if kw_up == "DATA" {
+                // `=` consumed; the value stream starts here.
+                return Ok(self);
+            }
+            let entry = self.read_meta_values()?;
+            self.meta.absorb(kw_up, lang, subkeys, entry);
+        }
+    }
+
+    /// `= value1,value2,...;` after a metadata keyword.
+    fn read_meta_values(&mut self) -> Result<MetaEntry, StreamError> {
+        let mut values = Vec::new();
+        loop {
+            match self.next_tok()? {
+                Token::Str(s) => values.push(s),
+                Token::Raw(s) => values.push(s),
+                Token::Keyword(s) => {
+                    let mut v = s;
+                    if let Token::Subkeys(subs) = self.peek_tok()? {
+                        v.push('(');
+                        v.push_str(&subs.join(","));
+                        v.push(')');
+                        self.next_tok()?;
+                    }
+                    values.push(v);
+                }
+                Token::Comma => {}
+                Token::Semicolon => break,
+                t => {
+                    return Err(StreamError::Encoding(format!(
+                        "unexpected token {t:?} in metadata value"
+                    )));
+                }
+            }
+        }
+        Ok(MetaEntry {
+            subkeys: Vec::new(),
+            values,
+            language: None,
+        })
+    }
+
+    fn peek_tok(&mut self) -> Result<Token, StreamError> {
+        let t = self.next_tok()?;
+        self.pushback = Some(t.clone());
+        Ok(t)
+    }
+
+    /// Build the metadata-only table: dimensions resolved, DATA values
+    /// counted and validated, then discarded. Same contract as
+    /// parse_px_metadata but O(unconsumed tail + chunk) memory — the
+    /// value vector is never built and the token stream never spans
+    /// the file.
+    pub fn count_data_and_finalize(mut self) -> Result<PxTable, StreamError> {
+        let mut n_seen: usize = 0;
+        loop {
+            match self.next_tok()? {
+                Token::Raw(raw) => {
+                    if !(raw == ".." || raw == "." || raw == "..." || raw == "-") {
+                        raw.parse::<f64>().map_err(|_| {
+                            StreamError::Encoding(format!("invalid number `{raw}` in DATA"))
+                        })?;
+                    }
+                    n_seen += 1;
+                }
+                Token::Str(s) => {
+                    if !(s == ".." || s == "." || s == "..." || s == "-" || s.is_empty()) {
+                        s.trim().parse::<f64>().map_err(|_| {
+                            StreamError::Encoding(format!("invalid number `{s}` in DATA"))
+                        })?;
+                    }
+                    n_seen += 1;
+                }
+                Token::Comma => {}
+                Token::Semicolon => {
+                    // `;;` terminates; a lone `;` is a line separator
+                    // (INE Spain) unless a keyword or EOF follows.
+                    match self.peek_tok()? {
+                        Token::Semicolon => {
+                            self.next_tok()?; // consume second ';'
+                            break;
+                        }
+                        Token::Keyword(_) | Token::Eof => break,
+                        _ => {}
+                    }
+                }
+                Token::Eof => {
+                    return Err(StreamError::Encoding(
+                        "DATA section ended without a terminating `;` (truncated file?)".into(),
+                    ));
+                }
+                t => {
+                    return Err(StreamError::Encoding(format!(
+                        "unsupported token in DATA ({t:?}); KEYWORD=CELLS compressed DATA is not supported"
+                    )));
+                }
+            }
+        }
+        let meta = std::mem::replace(&mut self.meta, MetaState::new());
+        let table = meta.finalize(self.language.take(), Vec::new(), n_seen);
+        // Trailing keywords after DATA are rejected.
+        match self.next_tok()? {
+            Token::Eof => Ok(table),
+            t => Err(StreamError::Encoding(format!(
+                "unexpected {t:?} after the DATA section (streaming parser requires DATA to be the final keyword)"
+            ))),
+        }
+    }
+}
+
+/// Result of a metadata streaming parse: the table skeleton (values
+/// discarded, count validated) plus the resolved stub/headings.
+pub struct StreamedMeta {
+    pub table: PxTable,
+    pub stub: Vec<PxVariable>,
+}
+
+/// Entry point used by the Python boundary: metadata-only streaming
+/// parse with construction-time DATA validation.
+pub fn parse_px_metadata_stream(
+    path: &str,
+    language: Option<&str>,
+) -> Result<PxTable, StreamError> {
+    PxStreamParser::new(path, language)?
+        .parse_metadata()?
+        .count_data_and_finalize()
+}
+
+#[cfg(test)]
+mod stream_parser_tests {
+    use super::*;
+    use std::io::Write;
+
+    fn tmpfile(content: &str) -> String {
+        let mut p = std::env::temp_dir();
+        p.push(format!(
+            "pcaxispy_stream_test_{}_{}.px",
+            std::process::id(),
+            thread_num()
+        ));
+        let mut f = std::fs::File::create(&p).unwrap();
+        f.write_all(content.as_bytes()).unwrap();
+        p.to_string_lossy().into_owned()
+    }
+
+    fn thread_num() -> u64 {
+        use std::time::{SystemTime, UNIX_EPOCH};
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .subsec_nanos() as u64
+    }
+
+    const SAMPLE: &str = r#"CHARSET="ANSI";
+AXIS-VERSION="2013";
+CODEPAGE="windows-1252";
+LANGUAGE="en";
+TITLE="Sample table ""demo"";";
+SUBJECT-AREA="Demo";
+STUB="Region";
+HEADING="Year";
+VALUES("Region")="North","South","East","West";
+VALUES("Year")="2020","2021","2022";
+DATA=
+1 2 3
+4 .. 6
+7 8 9
+10 11 12
+;
+"#;
+
+    #[test]
+    fn streaming_metadata_matches_vector_parse() {
+        let path = tmpfile(SAMPLE);
+        let streamed = parse_px_metadata_stream(&path, None).unwrap();
+        let vector = crate::parser::parse_px(SAMPLE).unwrap();
+        assert_eq!(streamed.n_cells(), vector.n_cells());
+        assert_eq!(streamed.n_data_values, vector.n_data_values);
+        assert_eq!(streamed.metadata, vector.metadata);
+        assert_eq!(streamed.stub, vector.stub);
+        assert_eq!(streamed.headings, vector.headings);
+        assert_eq!(streamed.data.len(), 0); // values discarded
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn streaming_catches_size_mismatch() {
+        let bad = SAMPLE.replace("10 11 12", "10 11");
+        let path = tmpfile(&bad);
+        // The count mismatch surfaces at finalize (construction time).
+        let table = parse_px_metadata_stream(&path, None).unwrap();
+        assert!(!table.is_consistent());
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn streaming_rejects_truncated_data() {
+        let bad = SAMPLE.replace("10 11 12", "10 11");
+        let bad = bad.split_once("10 11").unwrap().0.to_string() + "10 11";
+        // ^ no terminating `;`
+        let path = tmpfile(&bad);
+        assert!(parse_px_metadata_stream(&path, None).is_err());
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn streaming_resolves_late_values() {
+        // VALUES declared AFTER STUB/HEADING must still attach.
+        let src = "STUB=\"A\";HEADING=\"B\";VALUES(\"A\")=\"a1\",\"a2\";\
+VALUES(\"B\")=\"b1\";DATA=1 2;";
+        let path = tmpfile(src);
+        let t = parse_px_metadata_stream(&path, None).unwrap();
+        assert_eq!(t.n_cells(), 2);
+        assert_eq!(t.n_data_values, 2);
         std::fs::remove_file(&path).ok();
     }
 }
