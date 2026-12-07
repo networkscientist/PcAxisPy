@@ -18,9 +18,12 @@ def main() -> None:
     t0 = time.perf_counter()
     px = PxFile(BIG)
     t1 = time.perf_counter()
-    print(f'PARSE      : {t1 - t0:6.1f} s  ({px.n_rows} rows)')
+    # Metadata-only construction since issue #1: DATA values are
+    # validated (counted against the dimension product) but not
+    # retained, so peak RSS here is the file text + metadata.
+    rss_after_meta = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6
+    print(f'METADATA   : {t1 - t0:6.1f} s  ({px.n_rows} rows)')
 
-    t1 = time.perf_counter()
     df = px.to_polars()
     t2 = time.perf_counter()
     print(
@@ -33,6 +36,7 @@ def main() -> None:
     print(f'TO_PARQUET : {t3 - t2:6.1f} s  ({OUT.stat().st_size / 1e9:.2f} GB file)')
 
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6
+    print(f'RSS@meta   : {rss_after_meta:6.2f} GB')
     print(f'PEAK RSS   : {peak:6.2f} GB')
 
 

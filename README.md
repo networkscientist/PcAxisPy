@@ -23,16 +23,23 @@ newer interpreters resolve newer versions from the same specifiers.
 ```python
 from pcaxispy import PxFile
 
-px = PxFile('table.px')
+px = PxFile('table.px')  # metadata only — DATA not loaded yet
 px.metadata  # raw keyword/value dict (lossless)
 px.variable_names  # dimension names in file order
 px.variables  # name, values, role (stub/heading)
 px.n_rows  # observation count
-df_long = px.to_polars()  # one row per observation
+df_long = px.to_polars()  # loads DATA, one row per observation
 df_wide = px.to_polars(wide_by='Year')  # spread one dimension
 px.to_csv('out.csv')
 px.to_parquet('out.parquet')
 ```
+
+Construction is cheap: `PxFile()` parses only the metadata (keyword/value
+pairs, dimensions, cell count). The DATA payload is read from disk on
+first access — via `to_polars()`, `to_arrow()`, `iter_batches()`, or the
+export helpers — and then kept on the object. A file is still validated
+at construction time (including the DATA/dimension cell-count check),
+so a corrupt file fails at `PxFile(...)`, not later.
 
 Dimension columns are dictionary-encoded over the FFI boundary and
 surface as polars `Categorical` (and pyarrow `dictionary` type).
@@ -74,6 +81,9 @@ files, stream batch-by-batch instead:
 for batch in px.iter_batches():  # pyarrow.RecordBatch, 2^18 rows each
     process(batch)
 ```
+
+Batches are built lazily inside the Rust reader — one chunk at a time,
+never all buffered up front.
 
 Measured on a 152 MB / 67.1M-cell production file (Python 3.9,
 Rust release build): parse 7.3 s, `to_polars` 1.4 s, peak RSS ~5.9 GB.

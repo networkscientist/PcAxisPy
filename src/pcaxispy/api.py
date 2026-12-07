@@ -32,17 +32,23 @@ class Variable:
 
 
 class PxFile:
-    """A parsed PCAXIS (.px) file.
+    """A PCAXIS (.px) file.
+
+    Construction parses **only the metadata** (keyword/value pairs,
+    dimensions, cell count) — never the DATA payload. The DATA values
+    are loaded on first access, via :meth:`to_polars`,
+    :meth:`to_arrow`, :meth:`iter_batches` or the export helpers, and
+    then cached. The file is still fully validated at construction
+    (including the DATA/dimension cell-count check), so a corrupt file
+    fails at ``PxFile(...)``.
 
     Usage::
 
-        px = PxFile("table.px")
-        px.metadata                      # raw keyword/value dict (lossless)
-        px.variables                    # [Variable(...), ...]
-        df_long = px.to_polars()         # one row per observation
+        px = PxFile("table.px")            # metadata only
+        px.metadata                          # raw keyword/value dict (lossless)
+        px.variables                         # [Variable(...), ...]
+        df_long = px.to_polars()             # one row per observation
         wide = px.to_polars(wide_by="Year")  # spread one dimension
-        px.to_csv("out.csv")
-        px.to_parquet("out.parquet")
 
     The data crosses the Rust/Python boundary as a chunked
     ``pyarrow.RecordBatchReader``; ``iter_batches`` lets you stream it
@@ -52,10 +58,13 @@ class PxFile:
     def __init__(self, path: str | Path, language: str | None = None) -> None:
         self.path = Path(path)
         self.language = language
-        metadata, n_rows, reader, variables = _internal.native.parse_px_file(
+        # Metadata (keyword/value pairs, variables, cell count) is
+        # parsed eagerly; it is small compared to DATA and validates
+        # the file (incl. DATA cell-count consistency) up front.
+        # The DATA payload is only parsed when first requested.
+        metadata, n_cells, variables = _internal.native.parse_px_metadata(
             str(self.path), language
         )
-        self._reader: pa.RecordBatchReader = reader
         # metadata maps keyword -> list of structured entries, where each
         # entry is {"subkeys": [...], "values": [...], "language": str} —
         # lossless w.r.t. the original KEYWORD(subkeys)=values; pairs.
@@ -70,12 +79,12 @@ class PxFile:
             ]
             for kw, entries in metadata.items()
         }
-        self._schema: pa.Schema = self._reader.schema
         self.variables: list[Variable] = [
             Variable(v['name'], list(v['values']), v['role']) for v in variables
         ]
         self._variable_names: list[str] = [v.name for v in self.variables]
-        self._n_rows: int = int(n_rows)
+        self._n_rows: int = int(n_cells)
+        self._df: pl.DataFrame | None = None
 
     # ---- dimensions -------------------------------------------------
 
@@ -97,13 +106,33 @@ class PxFile:
 
     # ---- streaming --------------------------------------------------
 
+    def _ensure_df(self) -> pl.DataFrame:
+        """Parse the DATA section (once) as a polars DataFrame.
+
+        The DataFrame is cached so repeated data calls don't re-read
+        the file; unlike caching the intermediate Arrow table, this
+        adds no second copy of the data on top of what the caller
+        already holds.
+        """
+        if self._df is None:
+            reader = _internal.native.parse_px_reader(str(self.path), self.language)
+            df = pl.from_arrow(reader.read_all())
+            if not isinstance(df, pl.DataFrame):
+                raise TypeError('expected a polars DataFrame from from_arrow')
+            self._df = df
+        return self._df
+
     def iter_batches(self) -> Iterator[pa.RecordBatch]:
-        """Yield RecordBatches (dictionary-encoded dims + f64 value)."""
-        yield from self._reader
+        """Yield RecordBatches (dictionary-encoded dims + f64 value).
+
+        Opens a fresh DATA parse per call, so iteration is repeatable.
+        """
+        reader = _internal.native.parse_px_reader(str(self.path), self.language)
+        yield from reader
 
     def to_arrow(self) -> pa.Table:
         """Long-format pyarrow Table (one row per observation)."""
-        return self._reader.read_all()
+        return self._ensure_df().to_arrow()
 
     def to_polars(self, wide_by: str | None = None) -> pl.DataFrame:
         """Return the data as a polars DataFrame.
@@ -113,9 +142,7 @@ class PxFile:
         dictionary-encoded Arrow, which polars represents as
         ``Categorical``.
         """
-        df = pl.from_arrow(self.to_arrow())
-        if not isinstance(df, pl.DataFrame):
-            raise TypeError('expected a polars DataFrame from from_arrow')
+        df = self._ensure_df()
         if wide_by is None:
             return df
         if wide_by not in self._variable_names:

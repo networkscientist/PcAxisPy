@@ -1,14 +1,20 @@
 //! Arrow conversion + PyO3 boundary.
 //!
-//! `parse_px_file` reads a .px file, decodes it (BOM / CHARSET / CODEPAGE),
-//! parses it, and returns metadata as a Python dict plus an iterator of
-//! long-format RecordBatches — one column per dimension (dictionary-
-//! encoded) plus a `value` column, one row per observation per batch.
+//! `parse_px_metadata` reads a .px file, decodes it (BOM / CHARSET /
+//! CODEPAGE), and parses everything *except* the DATA payload: Python
+//! gets the metadata dict, the variable descriptors, and the exact cell
+//! count. This is what `PxFile.__init__` calls; it lets users inspect
+//! metadata without paying for the data section (issue #1).
+//!
+//! `parse_px_reader` does the full parse and returns a
+//! `RecordBatchReader` yielding long-format RecordBatches — one column
+//! per dimension (dictionary-encoded) plus a `value` column, one row
+//! per observation per batch. Batches are built lazily inside the
+//! reader (chunk-by-chunk) rather than eagerly buffered up front.
 //!
 //! The parser itself still reads the whole file into memory (metadata
-//! sections precede DATA, and subkeyed keywords can appear in any order);
-//! the batched emission bounds the *Arrow/polars* footprint, which is
-//! what dominates for large files.
+//! sections precede DATA, and subkeyed keywords can appear in any
+//! order); truly bounding memory at the chunk level is issue #5.
 
 use std::sync::Arc;
 
@@ -16,13 +22,13 @@ use arrow::array::{ArrayRef, DictionaryArray, Float64Array, Int32Array, RecordBa
 use arrow::datatypes::{DataType, Field, Schema, SchemaRef};
 use arrow::error::ArrowError;
 use arrow::pyarrow::PyArrowType;
-use arrow::record_batch::RecordBatchIterator;
+use arrow::record_batch::RecordBatchReader;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyAny, PyDict, PyList};
 
 use crate::model::PxTable;
-use crate::parser::parse_px_lang;
+use crate::parser::{parse_px_lang, parse_px_metadata as parse_px_head};
 use encoding_rs::WINDOWS_1252;
 
 /// Name of the observation column in the output schema.
@@ -86,8 +92,8 @@ fn decode_windows1252(bytes: &[u8]) -> String {
 }
 
 /// Schema shared by all emitted batches: dictionary-encoded dimension
-/// columns (tiny per-dimension string domains repeated over millions of
-/// rows compress to 4 bytes/row) plus a nullable f64 value column.
+/// columns (tiny per-dimension string domains repeated over millions
+/// of rows compress to 4 bytes/row) plus a nullable f64 value column.
 fn long_schema(t: &PxTable) -> SchemaRef {
     let dims: Vec<&crate::model::PxVariable> = t.stub.iter().chain(t.headings.iter()).collect();
     let mut fields: Vec<Field> = dims
@@ -105,6 +111,59 @@ fn long_schema(t: &PxTable) -> SchemaRef {
         .collect();
     fields.push(Field::new(VALUE_COLUMN, DataType::Float64, true));
     Arc::new(Schema::new(fields))
+}
+
+/// Lazy long-format reader over a fully parsed table.
+///
+/// Holds an `Arc<PxTable>` and a row cursor; each `next()` builds at
+/// most one chunk of `CHUNK_ROWS` rows on demand, so batches are never
+/// all materialized up front the way they were with the eager
+/// `RecordBatchIterator::new(vec, schema)` construction.
+struct LazyChunkReader {
+    table: Arc<PxTable>,
+    schema: SchemaRef,
+    start: usize,
+    n_rows: usize,
+}
+
+impl LazyChunkReader {
+    fn new(table: Arc<PxTable>, schema: SchemaRef) -> Self {
+        let n_rows = table.n_cells();
+        Self {
+            table,
+            schema,
+            start: 0,
+            n_rows,
+        }
+    }
+}
+
+impl Iterator for LazyChunkReader {
+    type Item = Result<RecordBatch, ArrowError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.start >= self.n_rows {
+            return None;
+        }
+        let take = CHUNK_ROWS.min(self.n_rows - self.start);
+        match build_chunk(&self.table, self.schema.clone(), self.start, take) {
+            Ok(batch) => {
+                self.start += take;
+                Some(Ok(batch))
+            }
+            Err(e) => {
+                // Poison the cursor: further next() calls yield None.
+                self.start = self.n_rows;
+                Some(Err(ArrowError::ExternalError(e.into())))
+            }
+        }
+    }
+}
+
+impl RecordBatchReader for LazyChunkReader {
+    fn schema(&self) -> SchemaRef {
+        self.schema.clone()
+    }
 }
 
 /// Build one chunk of `CHUNK_ROWS` rows starting at `start`.
@@ -146,66 +205,68 @@ fn build_chunk(
     RecordBatch::try_new(schema, columns).map_err(|e| format!("failed to build Arrow batch: {e}"))
 }
 
-/// PyO3 entry point: parse a .px file into (metadata dict, batch iterator).
-///
-/// The iterator yields RecordBatches of `CHUNK_ROWS` rows (last chunk may
-/// be short). Because the table model is fully materialized on the Rust
-/// side before emission, the iterator is cheap; consumers can lazily
-/// process/cow batches without holding the whole long frame at once.
-/// Return payload of `parse_px_file`: metadata dict, row count,
-/// RecordBatch reader, and variable descriptors.
-type ParseResult<'py> = PyResult<(Py<PyDict>, i64, Py<PyAny>, Bound<'py, PyList>)>;
+/// Read a .px file from disk, decode it (BOM / CHARSET / CODEPAGE), and
+/// return the raw text for the caller's chosen parse strategy.
+fn read_decode(path: &str) -> Result<String, PyErr> {
+    let bytes = std::fs::read(path)
+        .map_err(|e| PyRuntimeError::new_err(format!("cannot read {path:?}: {e}")))?;
+    Ok(decode_px(&bytes))
+}
 
+fn parse_err(e: crate::parser::ParseError) -> PyErr {
+    PyRuntimeError::new_err(e.to_string())
+}
+
+/// PyO3 entry point: parse everything but DATA.
+///
+/// Returns (metadata dict, cell count, variable descriptors). The DATA
+/// values are parsed by the lexer/parser machinery but discarded, so
+/// the cost is O(file) but no per-cell `Option<f64>` is retained.
+/// `PxFile` calls this in `__init__`; the data itself is only parsed
+/// when the user asks for it via `parse_px_reader`.
 #[pyfunction]
-pub fn parse_px_file<'py>(
+pub fn parse_px_metadata<'py>(
     py: Python<'py>,
     path: &str,
     language: Option<String>,
-) -> ParseResult<'py> {
-    let bytes = std::fs::read(path)
-        .map_err(|e| PyRuntimeError::new_err(format!("cannot read {path:?}: {e}")))?;
-    let text = decode_px(&bytes);
-    let table = parse_px_lang(&text, language.as_deref())
-        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+) -> PyResult<(Py<PyDict>, i64, Bound<'py, PyList>)> {
+    let text = read_decode(path)?;
+    let table = parse_px_head(&text, language.as_deref()).map_err(parse_err)?;
 
     let meta = PyDict::new(py);
     for (kw, entries) in &table.metadata {
         let entry_list = PyList::new(py, entry_dicts(py, entries)?)?;
         meta.set_item(kw, entry_list)?;
     }
-
-    // Per-variable descriptors: name, value labels, role.
-    // Built before the table is wrapped in Arc for the reader.
     let vars = variable_dicts(py, &table)?;
+    Ok((meta.into(), table.n_cells() as i64, vars))
+}
 
-    let n_rows = table.n_cells();
+/// PyO3 entry point: full parse returning a lazy RecordBatchReader.
+///
+/// The reader yields RecordBatches of `CHUNK_ROWS` rows (last chunk may
+/// be short). Because the table model is fully materialized on the Rust
+/// side before emission, the iterator is cheap; consumers can lazily
+/// process/cow batches without holding the whole long frame at once.
+/// Batches are built one at a time inside the reader, not eagerly.
+#[pyfunction]
+pub fn parse_px_reader(
+    py: Python<'_>,
+    path: &str,
+    language: Option<String>,
+) -> PyResult<Py<PyAny>> {
+    let text = read_decode(path)?;
+    let table = parse_px_lang(&text, language.as_deref()).map_err(parse_err)?;
     let schema = long_schema(&table);
-    let table = Arc::new(table);
-
-    // Collect chunks eagerly, then hand them to Python as a
-    // pyarrow.RecordBatchReader via the boxed-reader FFI bridge
-    // (arrow-pyarrow implements IntoPyArrow for Box<dyn RecordBatchReader
-    // + Send>, which streams batches across the boundary one at a time
-    // instead of materializing one giant batch).
-    let mut batches: Vec<Result<RecordBatch, ArrowError>> =
-        Vec::with_capacity(n_rows / CHUNK_ROWS + 1);
-    let mut start = 0usize;
-    while start < n_rows {
-        let take = CHUNK_ROWS.min(n_rows - start);
-        let chunk =
-            build_chunk(&table, schema.clone(), start, take).map_err(PyRuntimeError::new_err)?;
-        batches.push(Ok(chunk));
-        start += take;
-    }
-    let reader: Box<dyn arrow::record_batch::RecordBatchReader + Send> =
-        Box::new(RecordBatchIterator::new(batches.into_iter(), schema));
+    let reader: Box<dyn RecordBatchReader + Send> =
+        Box::new(LazyChunkReader::new(Arc::new(table), schema));
     let iter_obj = PyArrowType(reader).into_pyobject(py)?;
-    Ok((meta.into(), n_rows as i64, iter_obj.into(), vars))
+    Ok(iter_obj.into())
 }
 
 /// Dimension descriptors as Python dicts:
-/// {"name": ..., "values": [...], "role": "stub"|"heading"},
-/// in declaration order (stubs first). Consumed by pcaxispy.Variable.
+/// {"name": ..., "values": [...], "role": "stub"|"heading"}, in
+/// declaration order (stubs first). Consumed by pcaxispy.Variable.
 fn variable_dicts<'py>(py: Python<'py>, t: &PxTable) -> PyResult<Bound<'py, PyList>> {
     let out = PyList::empty(py);
     for (role, dims) in [("stub", &t.stub), ("heading", &t.headings)] {

@@ -39,8 +39,13 @@ pub struct PxTable {
     /// Heading dimensions: define columns (last one varies fastest).
     pub headings: Vec<PxVariable>,
     /// Flat cell values, outermost stub slowest, last heading fastest.
-    /// None = nil (`..`).
+    /// None = nil (`..`). Empty in metadata-only parses, where only
+    /// [`Self::n_data_values`] is populated.
     pub data: Vec<Option<f64>>,
+    /// Number of values seen in DATA. Equals `data.len()` in full
+    /// parses; in metadata-only parses the values are discarded and
+    /// only this count survives, so consistency can still be checked.
+    pub n_data_values: usize,
 }
 
 impl PxTable {
@@ -54,6 +59,6 @@ impl PxTable {
 
     /// True if the number of DATA values matches the dimension product.
     pub fn is_consistent(&self) -> bool {
-        self.data.len() == self.n_cells()
+        self.n_data_values == self.n_cells()
     }
 }

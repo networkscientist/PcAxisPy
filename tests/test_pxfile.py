@@ -279,3 +279,47 @@ class TestErrorPaths:
     def test_missing_file(self) -> None:
         with pytest.raises(RuntimeError, match='cannot read'):
             PxFile('/nonexistent/file.px')
+
+
+class TestLazyDataLoading:
+    """Issue #1: metadata at construction, DATA on first access only."""
+
+    def test_data_loaded_once_then_cached(self, tmp_path: Path) -> None:
+        # The first data call parses the file; the cached DataFrame
+        # must serve subsequent calls without re-reading from disk.
+        # Deleting the backing file after the first data call simulates
+        # "no second read": only an uncached access would fail.
+        src = (
+            'STUB="Region";HEADING="Year";'
+            'VALUES("Region")="North","South";'
+            'VALUES("Year")="2020","2021";'
+            'DATA=1 2 3 4;\n'
+        )
+        px_path = write_px(tmp=None, content=src)
+        px = PxFile(px_path)
+        assert px.to_polars().height == 4
+        px_path.unlink()  # data now cached; nothing below touches disk
+        assert px.to_polars().height == 4
+        assert px.to_arrow().num_rows == 4
+
+    def test_iter_batches_repeatable(self) -> None:
+        # Each iter_batches() call streams a fresh parse, so it can
+        # be called more than once (a one-shot reader would yield
+        # nothing the second time).
+        sample_path = FIXTURES / 'sample.px'
+        px = PxFile(sample_path)
+        total_a = sum(b.num_rows for b in px.iter_batches())
+        total_b = sum(b.num_rows for b in px.iter_batches())
+        assert total_a == total_b == 12
+
+    def test_exports_do_not_consume_each_other(
+        self, sample: PxFile, tmp_path: Path
+    ) -> None:
+        # Multiple data calls in sequence must all succeed (guards the
+        # one-shot reader hazard caught during the lazy-load work).
+        csv_out = tmp_path / 'a.csv'
+        pq_out = tmp_path / 'b.parquet'
+        sample.to_csv(csv_out)
+        sample.to_parquet(pq_out)
+        assert csv_out.stat().st_size > 0
+        assert pq_out.stat().st_size > 0

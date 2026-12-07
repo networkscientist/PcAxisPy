@@ -60,6 +60,25 @@ pub fn parse_px_lang(input: &str, language: Option<&str>) -> Result<PxTable, Par
     p.table(language.map(|l| l.to_lowercase()))
 }
 
+/// Metadata-only parse: identical validation to [`parse_px_lang`] —
+/// DATA is fully lexed and its value count checked against the
+/// dimension product — but the per-cell values are discarded instead
+/// of retained. Cost stays O(file); the `Vec<Option<f64>>` payload is
+/// never allocated. Used by `PxFile` for metadata-only construction
+/// (issue #1).
+pub fn parse_px_metadata(input: &str, language: Option<&str>) -> Result<PxTable, ParseError> {
+    let tokens = Lexer::new(input).tokenize()?;
+    let mut p = Parser { tokens, pos: 0 };
+    p.table_mode(language.map(|l| l.to_lowercase()), DataMode::CountOnly)
+}
+
+/// Whether `table()` retains DATA values or merely counts them.
+#[derive(Clone, Copy, PartialEq)]
+enum DataMode {
+    Retain,
+    CountOnly,
+}
+
 struct Parser {
     tokens: Vec<Token>,
     pos: usize,
@@ -80,11 +99,20 @@ impl Parser {
     }
 
     fn table(&mut self, language: Option<String>) -> Result<PxTable, ParseError> {
+        self.table_mode(language, DataMode::Retain)
+    }
+
+    fn table_mode(
+        &mut self,
+        language: Option<String>,
+        data_mode: DataMode,
+    ) -> Result<PxTable, ParseError> {
         let mut metadata: std::collections::BTreeMap<String, Vec<MetaEntry>> =
             std::collections::BTreeMap::new();
         let mut stub: Vec<PxVariable> = Vec::new();
         let mut headings: Vec<PxVariable> = Vec::new();
         let mut data: Vec<Option<f64>> = Vec::new();
+        let mut n_data_values: usize = 0;
         // Track VALUES per variable code so STUB/HEADINGS can attach them.
         let mut values_map: std::collections::HashMap<String, Vec<String>> =
             std::collections::HashMap::new();
@@ -132,7 +160,9 @@ impl Parser {
 
                     match kw.as_str() {
                         "DATA" => {
-                            data = self.read_data_values()?;
+                            let (vals, n_seen) = self.read_data_values(data_mode)?;
+                            data = vals;
+                            n_data_values = n_seen;
                         }
                         "VALUES" => {
                             let mut entry = self.read_meta_values()?;
@@ -235,7 +265,14 @@ impl Parser {
             metadata,
             stub,
             headings,
-            data,
+            data: match data_mode {
+                // CountOnly: parsed values were discarded as they
+                // were lexed; only the count survived, for
+                // is_consistent().
+                DataMode::Retain => data,
+                DataMode::CountOnly => Vec::new(),
+            },
+            n_data_values,
         };
         if !table.is_consistent() {
             return Err(ParseError {
@@ -243,7 +280,7 @@ impl Parser {
                 message: format!(
                     "DATA has {} values but dimensions imply {} cells \
                      (stub {:?}, headings {:?})",
-                    table.data.len(),
+                    table.n_data_values,
                     table.n_cells(),
                     table
                         .stub
@@ -300,27 +337,47 @@ impl Parser {
 
     /// DATA payload: whitespace/newline separated numbers or `..`, ends at `;`
     /// (the PX spec often doubles it: `;;`). Values may be quoted, e.g. `".."`.
-    fn read_data_values(&mut self) -> Result<Vec<Option<f64>>, ParseError> {
+    ///
+    /// In `CountOnly` mode values are validated and counted but discarded
+    /// immediately — the cell vector is never built; the vector returned
+    /// is empty and the count is carried in `n_seen`.
+    fn read_data_values(
+        &mut self,
+        data_mode: DataMode,
+    ) -> Result<(Vec<Option<f64>>, usize), ParseError> {
         let mut out = Vec::with_capacity(1024);
+        let mut n_seen: usize = 0;
         loop {
             match self.next() {
                 Token::Raw(raw) => {
-                    let v = if raw == ".." || raw == "." || raw == "..." || raw == "-" {
-                        None
+                    if raw == ".." || raw == "." || raw == "..." || raw == "-" {
+                        n_seen += 1;
+                        if data_mode == DataMode::Retain {
+                            out.push(None);
+                        }
                     } else {
-                        Some(parse_number(&raw)?)
-                    };
-                    out.push(v);
+                        let v = parse_number(&raw)?;
+                        n_seen += 1;
+                        if data_mode == DataMode::Retain {
+                            out.push(Some(v));
+                        }
+                    }
                 }
                 Token::Str(s) => {
                     // Quoted data values: `".."`, `"..."`, `"-"` (Hagstofa),
                     // `""` or a quoted number.
-                    let v = if s == ".." || s == "." || s == "..." || s == "-" || s.is_empty() {
-                        None
+                    if s == ".." || s == "." || s == "..." || s == "-" || s.is_empty() {
+                        n_seen += 1;
+                        if data_mode == DataMode::Retain {
+                            out.push(None);
+                        }
                     } else {
-                        Some(parse_number(s.trim())?)
-                    };
-                    out.push(v);
+                        let v = parse_number(s.trim())?;
+                        n_seen += 1;
+                        if data_mode == DataMode::Retain {
+                            out.push(Some(v));
+                        }
+                    }
                 }
                 Token::Comma => {} // tolerate commas as separators too
                 Token::Semicolon => {
@@ -361,7 +418,7 @@ impl Parser {
                 }
             }
         }
-        Ok(out)
+        Ok((out, n_seen))
     }
 }
 

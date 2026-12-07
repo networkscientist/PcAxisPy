@@ -8,8 +8,8 @@ mod lexer;
 mod model;
 mod parser;
 
-pub use convert::decode_px;
-pub use parser::parse_px;
+pub use convert::{decode_px, parse_px_metadata, parse_px_reader};
+pub use parser::{parse_px, parse_px_metadata as parse_px_head};
 
 use pyo3::prelude::*;
 use pyo3::wrap_pyfunction;
@@ -17,7 +17,8 @@ use pyo3::wrap_pyfunction;
 #[pymodule]
 fn _pcaxis(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
-    m.add_function(wrap_pyfunction!(convert::parse_px_file, m)?)?;
+    m.add_function(wrap_pyfunction!(convert::parse_px_metadata, m)?)?;
+    m.add_function(wrap_pyfunction!(convert::parse_px_reader, m)?)?;
     Ok(())
 }
 
