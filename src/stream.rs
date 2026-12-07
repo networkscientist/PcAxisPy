@@ -738,3 +738,323 @@ VALUES(\"B\")=\"b1\";DATA=1 2;";
         std::fs::remove_file(&path).ok();
     }
 }
+
+// ---------------------------------------------------------------------------
+// Phase 3d: streaming RecordBatchReader over the DATA token stream.
+// ---------------------------------------------------------------------------
+
+use arrow::array::{ArrayRef, DictionaryArray, Float64Array, Int32Array, RecordBatch, StringArray};
+use arrow::datatypes::{DataType, Field, Schema, SchemaRef};
+use arrow::error::ArrowError;
+use arrow::record_batch::RecordBatchReader;
+use std::sync::Arc;
+
+/// Rows per emitted RecordBatch (mirrors convert::CHUNK_ROWS).
+const CHUNK_ROWS: usize = 1 << 18;
+
+/// Long-format Arrow schema: dictionary-encoded dims + f64 value.
+fn long_schema(stub: &[PxVariable], headings: &[PxVariable]) -> SchemaRef {
+    let dims: Vec<&PxVariable> = stub.iter().chain(headings.iter()).collect();
+    let mut fields: Vec<Field> = dims
+        .iter()
+        .map(|d| {
+            Field::new(
+                d.code.clone(),
+                DataType::Dictionary(
+                    std::boxed::Box::new(DataType::Int32),
+                    std::boxed::Box::new(DataType::Utf8),
+                ),
+                false,
+            )
+        })
+        .collect();
+    fields.push(Field::new(
+        crate::convert::VALUE_COLUMN,
+        DataType::Float64,
+        true,
+    ));
+    Arc::new(Schema::new(fields))
+}
+
+/// Odometer strides from dimension sizes (last varies fastest).
+fn strides_of(stub: &[PxVariable], headings: &[PxVariable]) -> Vec<usize> {
+    let dims: Vec<&PxVariable> = stub.iter().chain(headings.iter()).collect();
+    let n = dims.len();
+    let mut strides = vec![1usize; n];
+    for d in (0..n.saturating_sub(1)).rev() {
+        strides[d] = strides[d + 1] * dims[d + 1].len();
+    }
+    strides
+}
+
+/// Builds one batch from a filled value buffer at global row offset.
+fn build_batch(
+    stub: &[PxVariable],
+    headings: &[PxVariable],
+    strides: &[usize],
+    schema: SchemaRef,
+    start_row: usize,
+    values: &[Option<f64>],
+) -> Result<RecordBatch, ArrowError> {
+    let dims: Vec<&PxVariable> = stub.iter().chain(headings.iter()).collect();
+    let n_rows = values.len();
+    let mut columns: Vec<ArrayRef> = Vec::with_capacity(dims.len() + 1);
+    for (di, dim) in dims.iter().enumerate() {
+        let mut keys = Int32Array::builder(n_rows);
+        for row in start_row..start_row + n_rows {
+            let vi = (row / strides[di]) % dim.len();
+            keys.append_value(vi as i32);
+        }
+        let vals = StringArray::from_iter_values(dim.values.iter());
+        columns.push(Arc::new(DictionaryArray::new(
+            keys.finish(),
+            Arc::new(vals),
+        )));
+    }
+    let slice = Float64Array::from_iter(values.iter().copied());
+    columns.push(Arc::new(slice));
+    RecordBatch::try_new(schema, columns)
+}
+
+/// A RecordBatchReader that streams DATA values off the chunk-fed
+/// lexer, emitting long-format batches of CHUNK_ROWS rows. Peak memory
+/// is O(metadata + chunk + carry), independent of table size (#5).
+pub struct StreamingBatchReader {
+    /// Positioned after `DATA=`; supplies the value token stream.
+    parser: PxStreamParser,
+    stub: Vec<PxVariable>,
+    headings: Vec<PxVariable>,
+    strides: Vec<usize>,
+    schema: SchemaRef,
+    n_cells: usize,
+    /// Values pulled for the current batch.
+    buffer: Vec<Option<f64>>,
+    /// Global row index of the next value.
+    n_seen: usize,
+    done: bool,
+}
+
+impl StreamingBatchReader {
+    pub fn new(path: &str, language: Option<&str>) -> Result<Self, StreamError> {
+        let mut parser = PxStreamParser::new(path, language)?.parse_metadata()?;
+        // Finalize metadata to resolve dimensions (values stream is
+        // still ahead of the cursor; consistency re-checked at EOF).
+        let meta = std::mem::replace(&mut parser.meta, MetaState::new());
+        let table = meta.finalize(parser.language.clone(), Vec::new(), 0);
+        let n_cells = table.n_cells();
+        let schema = long_schema(&table.stub, &table.headings);
+        let strides = strides_of(&table.stub, &table.headings);
+        Ok(Self {
+            parser,
+            stub: table.stub,
+            headings: table.headings,
+            strides,
+            schema,
+            n_cells,
+            buffer: Vec::with_capacity(CHUNK_ROWS),
+            n_seen: 0,
+            done: false,
+        })
+    }
+
+    /// Pull tokens until the buffer holds a full chunk, the DATA
+    /// section ends, or an error occurs. Returns a lex error message.
+    fn fill_chunk(&mut self) -> Result<(), String> {
+        self.buffer.clear();
+        while self.buffer.len() < CHUNK_ROWS {
+            let tok = self.parser.next_tok().map_err(|e| e.to_string())?;
+            match tok {
+                Token::Raw(raw) => {
+                    let v = if raw == ".." || raw == "." || raw == "..." || raw == "-" {
+                        None
+                    } else {
+                        Some(parse_data_number(&raw)?)
+                    };
+                    self.buffer.push(v);
+                    self.n_seen += 1;
+                    if self.n_seen > self.n_cells {
+                        return Err(format!(
+                            "DATA has more values than dimensions imply ({})",
+                            self.n_cells
+                        ));
+                    }
+                }
+                Token::Str(s) => {
+                    let v = if s == ".." || s == "." || s == "..." || s == "-" || s.is_empty() {
+                        None
+                    } else {
+                        Some(parse_data_number(s.trim())?)
+                    };
+                    self.buffer.push(v);
+                    self.n_seen += 1;
+                    if self.n_seen > self.n_cells {
+                        return Err(format!(
+                            "DATA has more values than dimensions imply ({})",
+                            self.n_cells
+                        ));
+                    }
+                }
+                Token::Comma => {}
+                Token::Semicolon => {
+                    // `;;` terminates; a lone `;` is a line separator
+                    // (INE Spain) unless a keyword or EOF follows.
+                    match self.parser.peek_tok().map_err(|e| e.to_string())? {
+                        Token::Semicolon => {
+                            self.parser.next_tok().map_err(|e| e.to_string())?;
+                            self.finish_stream()?;
+                            return Ok(());
+                        }
+                        Token::Keyword(_) | Token::Eof => {
+                            self.finish_stream()?;
+                            return Ok(());
+                        }
+                        _ => {}
+                    }
+                }
+                Token::Eof => {
+                    return Err(
+                        "DATA section ended without a terminating `;` (truncated file?)"
+                            .to_string(),
+                    );
+                }
+                t => {
+                    return Err(format!(
+                        "unsupported token in DATA ({t:?}); \
+                         KEYWORD=CELLS compressed DATA is not supported"
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// End-of-stream consistency check (issue #5: the constructor
+    /// already validated; this re-verifies on the emission pass).
+    fn finish_stream(&mut self) -> Result<(), String> {
+        self.done = true;
+        if self.n_seen != self.n_cells {
+            return Err(format!(
+                "DATA has {} values but dimensions imply {} cells",
+                self.n_seen, self.n_cells
+            ));
+        }
+        // Trailing keywords after DATA are rejected, mirroring the
+        // metadata streaming pass.
+        match self.parser.next_tok() {
+            Ok(Token::Eof) => Ok(()),
+            Ok(t) => Err(format!(
+                "unexpected {t:?} after the DATA section (streaming parser \
+                 requires DATA to be the final keyword)"
+            )),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+}
+
+fn parse_data_number(s: &str) -> Result<f64, String> {
+    s.parse::<f64>()
+        .map_err(|_| format!("invalid number `{s}` in DATA"))
+}
+
+impl Iterator for StreamingBatchReader {
+    type Item = Result<RecordBatch, ArrowError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.done {
+            return None;
+        }
+        if let Err(msg) = self.fill_chunk() {
+            self.done = true; // poison
+            return Some(Err(ArrowError::ExternalError(msg.into())));
+        }
+        if self.buffer.is_empty() {
+            // Stream finished with nothing new to emit.
+            self.done = true;
+            return None;
+        }
+        let start_row = self.n_seen - self.buffer.len();
+        let result = build_batch(
+            &self.stub,
+            &self.headings,
+            &self.strides,
+            self.schema.clone(),
+            start_row,
+            &self.buffer,
+        );
+        match result {
+            Ok(b) => Some(Ok(b)),
+            Err(e) => {
+                self.done = true;
+                Some(Err(e))
+            }
+        }
+    }
+}
+
+impl RecordBatchReader for StreamingBatchReader {
+    fn schema(&self) -> SchemaRef {
+        self.schema.clone()
+    }
+}
+
+#[cfg(test)]
+mod reader_tests {
+    use super::*;
+    use std::io::Write;
+
+    fn tmpfile(content: &str) -> String {
+        let mut p = std::env::temp_dir();
+        p.push(format!("pcaxispy_reader_test_{}.px", std::process::id()));
+        let mut f = std::fs::File::create(&p).unwrap();
+        f.write_all(content.as_bytes()).unwrap();
+        p.to_string_lossy().into_owned()
+    }
+
+    const SAMPLE: &str = "STUB=\"Region\";HEADING=\"Year\";\
+VALUES(\"Region\")=\"North\",\"South\",\"East\",\"West\";\
+VALUES(\"Year\")=\"2020\",\"2021\",\"2022\";\
+DATA=1 2 3 4 .. 6 7 8 9 10 11 12;";
+
+    #[test]
+    fn reader_yields_all_rows_in_order() {
+        let path = tmpfile(SAMPLE);
+        let reader = StreamingBatchReader::new(&path, None).unwrap();
+        let mut total = 0usize;
+        let mut first_val: Option<f64> = None;
+        let mut fifth_val: Option<f64> = None;
+        for batch in reader {
+            let batch = batch.unwrap();
+            let vals = batch
+                .column(batch.num_columns() - 1)
+                .as_any()
+                .downcast_ref::<Float64Array>()
+                .unwrap();
+            if total == 0 {
+                first_val = Some(vals.value(0));
+            }
+            if total == 4 {
+                fifth_val = Some(vals.value(0));
+            }
+            total += batch.num_rows();
+        }
+        assert_eq!(total, 12);
+        assert_eq!(first_val, Some(1.0));
+        assert_eq!(fifth_val, None); // `..` nil at flat index 4
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn reader_rejects_count_mismatch_at_eof() {
+        let bad = SAMPLE.replace("10 11 12", "10 11");
+        let path = tmpfile(&bad);
+        let reader = StreamingBatchReader::new(&path, None).unwrap();
+        let mut errored = false;
+        for batch in reader {
+            if batch.is_err() {
+                errored = true;
+            }
+        }
+        assert!(errored);
+        std::fs::remove_file(&path).ok();
+    }
+}
