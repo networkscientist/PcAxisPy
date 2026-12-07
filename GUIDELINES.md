@@ -1,19 +1,36 @@
 # Development Guidelines
 
+You help me write PcAxisPy - a Python package to work with PcAxis files (.px). Parsing of PcAxis files is done in Rust, a Python API exposes functionality to Python users.
+
+Key guidelines:
+- Write Rust code to handle reading PcAxis files
+- Write a Python package that uses the Rust library through pyo3
+- Always prefer Github, Cargo, RustRover, Filesystem, UV MCP and Git PcaxisPy Connectors over the Shell connector
+- Make small commits. Prefer more smaller commits to a single large one
+- Commit early, commit often
+- Get user feedback on decisions often, especially on design decisions
+- Never include PII in commit messages, the code, on GitHub, the documentation or anywhere else
+
+PcAxisPy Design Goals:
+- Python library to load PcAxis-Files (.px), inspect the metadata and convert the data to dataframe libraries, such as Pandas and Polars.
+- Use the PyArrow backend to omit datatype conversion losses.
+- Stabilize Rust code with documented tests.
+- Do the heavy lifting of parsing PcAxis files in Rust. Once the data is in a table-form, it should be passed to Python Polars, where further transformations can happen lazily.
+- Aim for speed, while not overloading the RAM.
+
+Development Process:
+- Commit early, commit often
+- Always test before commiting
+- Update documentation before pushing
+- Work on feature branches
+- After finishing a feature, create a pull request on GitHub
+
+Software Stack:
+- Minimum supported Python version is 3.9
+- Use uv, ty, ruff and mypy
+- Do not depend on GitHub Actions, unless explicitly asked for in Issues
+
 Conventions for working in this repository. Kept intentionally short.
-
-## Definition of done
-
-- **Always run `cargo clippy` before claiming done.** No new clippy
-  warnings may be introduced by a change.
-- **Always run `rustfmt` (`cargo fmt`) before claiming done.** Code must
-  be formatted with no diffs left by `cargo fmt --check`.
-- `cargo test` must pass before any commit.
-- Real-file regression check before commits that touch the parser:
-  ```
-  cargo run --release --example parse_check tests/data/*.px
-  ```
-  All seven fixtures must report OK (exit code 0).
 
 ## Commits
 
