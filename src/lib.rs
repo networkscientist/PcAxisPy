@@ -7,6 +7,7 @@ mod convert;
 mod lexer;
 mod model;
 mod parser;
+mod stream;
 
 pub use convert::{decode_px, parse_px_metadata, parse_px_reader};
 pub use parser::{parse_px, parse_px_metadata as parse_px_head};
