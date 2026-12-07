@@ -1,4 +1,11 @@
 //! Tokenizer for the PCAXIS keyword/value grammar.
+//!
+//! Pull-based (issue #5): the lexer yields one token at a time via
+//! [`Lexer::next_token`] and walks the input with a byte-offset cursor,
+//! so no `Vec<char>` copy of the file and no full token vector are
+//! ever materialized. [`Lexer::tokenize`] remains as a convenience
+//! wrapper for callers that want the whole vector (tests, the
+//! non-streaming parse paths).
 
 use std::fmt;
 
@@ -25,7 +32,7 @@ pub struct LexError {
 }
 
 impl fmt::Display for LexError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(
             f,
             "PCAXIS syntax error at line {}: {}",
@@ -35,34 +42,39 @@ impl fmt::Display for LexError {
 }
 
 pub struct Lexer<'a> {
-    chars: Vec<char>,
+    input: &'a str,
+    /// Byte offset of the next unread character.
     pos: usize,
     line: usize,
-    _marker: std::marker::PhantomData<&'a ()>,
 }
 
 impl<'a> Lexer<'a> {
     pub fn new(input: &'a str) -> Self {
         Self {
-            chars: input.chars().collect(),
+            input,
             pos: 0,
             line: 1,
-            _marker: std::marker::PhantomData,
         }
     }
 
+    fn rest(&self) -> &'a str {
+        &self.input[self.pos..]
+    }
+
     fn peek(&self) -> Option<char> {
-        self.chars.get(self.pos).copied()
+        self.rest().chars().next()
     }
 
     fn peek2(&self) -> Option<char> {
-        self.chars.get(self.pos + 1).copied()
+        let mut it = self.rest().chars();
+        it.next();
+        it.next()
     }
 
     fn bump(&mut self) -> Option<char> {
         let c = self.peek();
         if let Some(ch) = c {
-            self.pos += 1;
+            self.pos += ch.len_utf8();
             if ch == '\n' {
                 self.line += 1;
             }
@@ -94,40 +106,53 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Pull the next token from the input; `Token::Eof` once exhausted.
+    pub fn next_token(&mut self) -> Result<Token, LexError> {
+        self.skip_ws_outside_strings();
+        let line = self.line;
+        let Some(c) = self.peek() else {
+            return Ok(Token::Eof);
+        };
+        let tok = match c {
+            '=' => {
+                self.bump();
+                Token::Equals
+            }
+            ',' => {
+                self.bump();
+                Token::Comma
+            }
+            ';' => {
+                self.bump();
+                Token::Semicolon
+            }
+            '(' => {
+                self.bump();
+                Token::Subkeys(self.read_subkeys()?)
+            }
+            '"' => Token::Str(self.read_quoted()?),
+            '0'..='9' | '-' | '+' | '.' => Token::Raw(self.read_raw_value()),
+            _ if c.is_ascii_alphabetic() => self.read_keyword()?,
+            other => {
+                return Err(LexError {
+                    line,
+                    message: format!("unexpected character `{other}`"),
+                });
+            }
+        };
+        Ok(tok)
+    }
+
+    /// Whole-input tokenization. Convenience wrapper over
+    /// [`Self::next_token`] for the non-streaming parse paths and
+    /// tests; the streaming paths never call this.
     pub fn tokenize(mut self) -> Result<Vec<Token>, LexError> {
         let mut out = Vec::new();
         loop {
-            self.skip_ws_outside_strings();
-            let line = self.line;
-            let Some(c) = self.peek() else { break };
-            let tok = match c {
-                '=' => {
-                    self.bump();
-                    Token::Equals
-                }
-                ',' => {
-                    self.bump();
-                    Token::Comma
-                }
-                ';' => {
-                    self.bump();
-                    Token::Semicolon
-                }
-                '(' => {
-                    self.bump();
-                    let subs = self.read_subkeys()?;
-                    Token::Subkeys(subs)
-                }
-                '"' => Token::Str(self.read_quoted()?),
-                '0'..='9' | '-' | '+' | '.' => Token::Raw(self.read_raw_value()),
-                _ if c.is_ascii_alphabetic() => self.read_keyword()?,
-                other => {
-                    return Err(LexError {
-                        line,
-                        message: format!("unexpected character `{other}`"),
-                    });
-                }
-            };
+            let tok = self.next_token()?;
+            if tok == Token::Eof {
+                break;
+            }
             out.push(tok);
         }
         out.push(Token::Eof);
