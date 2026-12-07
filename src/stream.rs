@@ -709,7 +709,7 @@ DATA=
     #[test]
     fn streaming_catches_size_mismatch() {
         let bad = SAMPLE.replace("10 11 12", "10 11");
-        let path = tmpfile(&bad);
+        let path = tmpfile_named(&bad, "eof_mismatch");
         // The count mismatch surfaces at finalize (construction time).
         let table = parse_px_metadata_stream(&path, None).unwrap();
         assert!(!table.is_consistent());
@@ -1003,8 +1003,20 @@ mod reader_tests {
     use std::io::Write;
 
     fn tmpfile(content: &str) -> String {
+        tmpfile_named(content, "shared")
+    }
+
+    /// Writes to a unique temp file per test, avoiding collisions when
+    /// tests in this module run in parallel (each test gets its own
+    /// `tag`, so the pre-existing PID-only naming scheme would let two
+    /// parallel tests truncate each other's backing file mid-parse).
+    fn tmpfile_named(content: &str, tag: &str) -> String {
         let mut p = std::env::temp_dir();
-        p.push(format!("pcaxispy_reader_test_{}.px", std::process::id()));
+        p.push(format!(
+            "pcaxispy_reader_test_{}_{}.px",
+            std::process::id(),
+            tag
+        ));
         let mut f = std::fs::File::create(&p).unwrap();
         f.write_all(content.as_bytes()).unwrap();
         p.to_string_lossy().into_owned()
@@ -1017,7 +1029,7 @@ DATA=1 2 3 4 .. 6 7 8 9 10 11 12;";
 
     #[test]
     fn reader_yields_all_rows_in_order() {
-        let path = tmpfile(SAMPLE);
+        let path = tmpfile_named(SAMPLE, "order");
         let reader = StreamingBatchReader::new(&path, None).unwrap();
         let mut total = 0usize;
         let mut first_val: Option<f64> = None;
@@ -1046,7 +1058,7 @@ DATA=1 2 3 4 .. 6 7 8 9 10 11 12;";
     #[test]
     fn reader_rejects_count_mismatch_at_eof() {
         let bad = SAMPLE.replace("10 11 12", "10 11");
-        let path = tmpfile(&bad);
+        let path = tmpfile_named(&bad, "eof_mismatch");
         let reader = StreamingBatchReader::new(&path, None).unwrap();
         let mut errored = false;
         for batch in reader {
