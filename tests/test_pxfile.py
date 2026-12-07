@@ -1,7 +1,7 @@
 """End-to-end tests for the PcaxisPy Python API.
 
 Runs the full chain: .px file -> Rust parser -> Arrow over FFI ->
-polars/pyarrow -> CSV/Parquet.
+polars/pyarrow.
 """
 
 from __future__ import annotations
@@ -141,22 +141,6 @@ class TestRealFiles:
             )
             > 0
         )
-
-
-class TestRoundTrips:
-    def test_csv_round_trip(self, sample: PxFile, tmp_path: Path) -> None:
-        out = tmp_path / 'out.csv'
-        sample.to_csv(out)
-        back = pl.read_csv(out)
-        assert back.height == 12
-        assert set(back.columns) == {'Region', 'Year', 'value'}
-
-    def test_parquet_round_trip(self, sample: PxFile, tmp_path: Path) -> None:
-        out = tmp_path / 'out.parquet'
-        sample.to_parquet(out)
-        back = pl.read_parquet(out)
-        assert back.height == 12
-        assert back.row(0, named=True)['value'] == 1.0
 
 
 class TestLanguageSelection:
@@ -312,14 +296,10 @@ class TestLazyDataLoading:
         total_b = sum(b.num_rows for b in px.iter_batches())
         assert total_a == total_b == 12
 
-    def test_exports_do_not_consume_each_other(
-        self, sample: PxFile, tmp_path: Path
-    ) -> None:
+    def test_sequential_data_calls(self, sample: PxFile) -> None:
         # Multiple data calls in sequence must all succeed (guards the
         # one-shot reader hazard caught during the lazy-load work).
-        csv_out = tmp_path / 'a.csv'
-        pq_out = tmp_path / 'b.parquet'
-        sample.to_csv(csv_out)
-        sample.to_parquet(pq_out)
-        assert csv_out.stat().st_size > 0
-        assert pq_out.stat().st_size > 0
+        assert sample.to_polars().height == 12
+        assert sample.to_polars(wide_by='Year').height == 4
+        assert sample.to_arrow().num_rows == 12
+        assert sum(b.num_rows for b in sample.iter_batches()) == 12

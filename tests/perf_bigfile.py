@@ -31,7 +31,7 @@ def main() -> None:
     )
 
     t2 = time.perf_counter()
-    px.to_parquet(OUT)
+    px.to_polars().write_parquet(OUT)
     t3 = time.perf_counter()
     print(f'TO_PARQUET : {t3 - t2:6.1f} s  ({OUT.stat().st_size / 1e9:.2f} GB file)')
 

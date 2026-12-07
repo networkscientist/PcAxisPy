@@ -5,8 +5,8 @@ from pcaxispy import PxFile
 px = PxFile("table.px")
 df_long = px.to_polars()
 df_wide = px.to_polars(wide_by="TIME")
-px.to_csv("out.csv")
-px.to_parquet("out.parquet")
+df_long.write_csv("out.csv")
+df_long.write_parquet("out.parquet")
 """
 
 from __future__ import annotations

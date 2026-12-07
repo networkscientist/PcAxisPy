@@ -37,8 +37,7 @@ class PxFile:
     Construction parses **only the metadata** (keyword/value pairs,
     dimensions, cell count) — never the DATA payload. The DATA values
     are loaded on first access, via :meth:`to_polars`,
-    :meth:`to_arrow`, :meth:`iter_batches` or the export helpers, and
-    then cached. The file is still fully validated at construction
+    :meth:`to_arrow` or :meth:`iter_batches`, and then cached. The file is still fully validated at construction
     (including the DATA/dimension cell-count check), so a corrupt file
     fails at ``PxFile(...)``.
 
@@ -49,6 +48,10 @@ class PxFile:
         px.variables                         # [Variable(...), ...]
         df_long = px.to_polars()             # one row per observation
         wide = px.to_polars(wide_by="Year")  # spread one dimension
+
+        # Saving is delegated to the dataframe libraries:
+        df_long.write_parquet("out.parquet")
+        df_long.write_csv("out.csv")
 
     The data crosses the Rust/Python boundary as a chunked
     ``pyarrow.RecordBatchReader``; ``iter_batches`` lets you stream it
@@ -160,12 +163,6 @@ class PxFile:
         return wide.select(
             index + [c for c in map(str, wanted) if c in set(wide.columns) - set(index)]
         )
-
-    def to_csv(self, path: str | Path, wide_by: str | None = None) -> None:
-        self.to_polars(wide_by=wide_by).write_csv(str(path))
-
-    def to_parquet(self, path: str | Path, wide_by: str | None = None) -> None:
-        self.to_polars(wide_by=wide_by).write_parquet(str(path))
 
     def __repr__(self) -> str:
         n = self._n_rows

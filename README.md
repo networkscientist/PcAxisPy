@@ -1,8 +1,9 @@
 # PcaxisPy
 
 Fast extraction of PCAXIS (`.px`) statistical tables into polars
-dataframes, CSV, and Parquet. The parser core is written in Rust and
-exposed to Python via PyO3/maturin.
+dataframes. The parser core is written in Rust and exposed to Python
+via PyO3/maturin; saving to CSV, Parquet, etc. is delegated to the
+dataframe libraries.
 
 Status: early development.
 
@@ -30,14 +31,14 @@ px.variables  # name, values, role (stub/heading)
 px.n_rows  # observation count
 df_long = px.to_polars()  # loads DATA, one row per observation
 df_wide = px.to_polars(wide_by='Year')  # spread one dimension
-px.to_csv('out.csv')
-px.to_parquet('out.parquet')
+df_long.write_csv('out.csv')      # saving is delegated to the
+df_long.write_parquet('out.parquet')  # dataframe library
 ```
 
 Construction is cheap: `PxFile()` parses only the metadata (keyword/value
 pairs, dimensions, cell count). The DATA payload is read from disk on
-first access — via `to_polars()`, `to_arrow()`, `iter_batches()`, or the
-export helpers — and then kept on the object. A file is still validated
+first access — via `to_polars()`, `to_arrow()`, or `iter_batches()` —
+and then kept on the object. A file is still validated
 at construction time (including the DATA/dimension cell-count check),
 so a corrupt file fails at `PxFile(...)`, not later.
 
