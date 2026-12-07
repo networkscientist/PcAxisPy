@@ -57,6 +57,13 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Byte offset of the cursor — how much input `next_token` calls
+    /// have consumed; streaming drivers use it to advance after a
+    /// token is accepted.
+    pub fn offset(&self) -> usize {
+        self.pos
+    }
+
     fn rest(&self) -> &'a str {
         &self.input[self.pos..]
     }
