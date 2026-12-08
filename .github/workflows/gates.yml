@@ -21,12 +21,13 @@ jobs:
       # ephemeral refs/pull/N/merge ref by name, which both races with
       # GitHub's asynchronous merge-commit regeneration and fails on
       # SHA-256 repositories ("mismatched algorithms: client sha1;
-      # server sha256" with the runner's git). Checking out the exact
-      # commit SHA from the event payload (github.sha) fetches by SHA,
-      # avoiding named-ref fetches entirely.
+      # server sha256" with the runner's git). Checking out the PR head
+      # commit SHA (github.event.pull_request.head.sha — which equals
+      # github.sha on push events) sidesteps both named-ref resolution
+      # and the ephemeral merge ref entirely.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
