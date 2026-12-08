@@ -17,7 +17,14 @@ jobs:
   gates:
     runs-on: ubuntu-latest
     steps:
+      # On pull_request events, check out the PR head branch directly
+      # instead of the ephemeral refs/pull/N/merge ref: GitHub regenerates
+      # that merge commit asynchronously after a push, and actions/checkout
+      # racing ahead of it fails with "couldn't find remote ref".
+      # github.head_ref is empty on push events, so we fall back to github.ref.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.head_ref || github.ref }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
