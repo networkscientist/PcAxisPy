@@ -17,14 +17,16 @@ jobs:
   gates:
     runs-on: ubuntu-latest
     steps:
-      # On pull_request events, check out the PR head branch directly
-      # instead of the ephemeral refs/pull/N/merge ref: GitHub regenerates
-      # that merge commit asynchronously after a push, and actions/checkout
-      # racing ahead of it fails with "couldn't find remote ref".
-      # github.head_ref is empty on push events, so we fall back to github.ref.
+      # On pull_request events, actions/checkout normally fetches the
+      # ephemeral refs/pull/N/merge ref by name, which both races with
+      # GitHub's asynchronous merge-commit regeneration and fails on
+      # SHA-256 repositories ("mismatched algorithms: client sha1;
+      # server sha256" with the runner's git). Checking out the exact
+      # commit SHA from the event payload (github.sha) fetches by SHA,
+      # avoiding named-ref fetches entirely.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.head_ref || github.ref }}
+          ref: ${{ github.sha }}
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
