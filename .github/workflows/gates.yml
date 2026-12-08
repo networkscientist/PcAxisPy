@@ -17,17 +17,20 @@ jobs:
   gates:
     runs-on: ubuntu-latest
     steps:
-      # On pull_request events, actions/checkout normally fetches the
-      # ephemeral refs/pull/N/merge ref by name, which both races with
-      # GitHub's asynchronous merge-commit regeneration and fails on
-      # SHA-256 repositories ("mismatched algorithms: client sha1;
-      # server sha256" with the runner's git). Checking out the PR head
-      # commit SHA (github.event.pull_request.head.sha — which equals
-      # github.sha on push events) sidesteps both named-ref resolution
-      # and the ephemeral merge ref entirely.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Manual clone instead of actions/checkout: this repository uses
+      # the SHA-256 object format, and actions/checkout@11d5960a does
+      # `git init` (SHA-1 default) followed by `git fetch`, which fails
+      # with "mismatched algorithms: client sha1; server sha256" for
+      # every ref spelling (branch name, PR head SHA, merge ref).
+      # `git clone` negotiates the object format during the initial
+      # handshake and works (verified locally with git 2.34+).
+      # github.head_ref is the source branch on pull_request events;
+      # github.ref_name is the branch on push events.
+      - name: Check out (SHA-256-aware clone)
+        run: |
+          git clone --depth 1 \
+            -b "${{ github.head_ref || github.ref_name }}" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
