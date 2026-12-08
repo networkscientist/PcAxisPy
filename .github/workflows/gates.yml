@@ -1,0 +1,70 @@
+# Continuous verification: run the same gates battery that guards local
+# commits on every push to main and every pull request.
+# Introduced via issue #6; deliberately kept in sync with noxfile.py.
+
+name: gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      # Manual clone instead of actions/checkout: this repository uses
+      # the SHA-256 object format, and actions/checkout@11d5960a does
+      # `git init` (SHA-1 default) followed by `git fetch`, which fails
+      # with "mismatched algorithms: client sha1; server sha256" for
+      # every ref spelling (branch name, PR head SHA, merge ref).
+      # `git clone` negotiates the object format during the initial
+      # handshake and works (verified locally with git 2.34+).
+      # github.head_ref is the source branch on pull_request events;
+      # github.ref_name is the branch on push events.
+      - name: Check out (SHA-256-aware clone)
+        run: |
+          git clone --depth 1 \
+            -b "${{ github.head_ref || github.ref_name }}" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo registry and build artifacts
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff
+        with:
+          enable-cache: true
+
+      - name: Rust gates (fmt, clippy -D warnings, cargo test)
+        run: |
+          cargo fmt --check
+          cargo clippy -- -D warnings
+          cargo test
+
+      - name: Python gates (ty, mypy, pytest)
+        run: |
+          uv sync --locked
+          uv run ty check
+          uv run mypy
+          uv run python -m pytest tests/ -q
+
+      # The corpus regression check is skipped on CI: corpus/*.px files
+      # are large, refreshable downloads (gitignored) and the pytest
+      # suite already covers the parser on fixture files in tests/data/.

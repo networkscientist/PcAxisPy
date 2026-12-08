@@ -79,13 +79,33 @@ wired into the Makefile:
        --index-url https://test.pypi.org/simple/ pcaxispy
    ```
 
-Note: Trusted Publishing (OIDC) does not apply to local uploads —
-it authenticates CI runners only, and requires a supported forge.
-Publication from the GitHub repo would use GitHub Actions with
-Trusted Publishing; local publication (this project's default)
-uses the token path above. Public PyPI follows the same steps with
-the real index (`https://upload.pypi.org/legacy/`) once the
-TestPyPI rehearsal has passed.
+### Trusted Publishing to TestPyPI (CI, issue #6)
+
+Since CI publication exists (`.github/workflows/publish-testpypi.yml`),
+tagged releases (`v*`) are built and uploaded to TestPyPI through
+GitHub Actions Trusted Publishing (OIDC). No token is stored in the
+repository; GitHub's short-lived OIDC token authenticates the upload.
+
+One-time manual prerequisite (cannot be automated):
+
+1. Sign in at https://test.pypi.org and open
+   https://test.pypi.org/manage/account/publishing/.
+2. Register a "pending" trusted publisher for the `pcaxispy` project
+   with exactly these values:
+   - Owner: `networkscientist`
+   - Repository: `PcAxisPy`
+   - Workflow name: `publish-testpypi.yml`
+   - Environment name: `testpypi`
+3. Also create the environment in the GitHub repository settings
+   (Settings > Environments > `testpypi`) if it does not exist yet;
+   the publish job targets it.
+
+After that, every pushed `v*` tag builds the five wheels (3.9-3.13,
+manylinux x86_64) plus the sdist, validates metadata with twine, and
+uploads to TestPyPI. Re-runs are safe (`skip-existing: true`).
+
+The local token path above remains supported for ad-hoc uploads; it
+and the CI path can coexist.
 
 ## Platform coverage notes
 
