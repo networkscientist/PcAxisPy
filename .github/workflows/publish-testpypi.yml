@@ -24,7 +24,16 @@ jobs:
       matrix:
         python-version: ['3.9', '3.10', '3.11', '3.12', '3.13']
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      # Manual clone instead of actions/checkout: this repository uses the
+      # SHA-256 object format, and actions/checkout's git-init-then-fetch
+      # cannot fetch across object formats ("mismatched algorithms: client
+      # sha1; server sha256"). git clone negotiates the format in its
+      # initial handshake. See the gates workflow for the local repro.
+      - name: Check out (SHA-256-aware clone)
+        run: |
+          git clone --depth 1 \
+            -b "${GITHUB_REF_NAME}" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
@@ -62,7 +71,13 @@ jobs:
   build-sdist:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      # SHA-256-aware clone, as in build-wheels (actions/checkout
+      # cannot fetch across git object formats).
+      - name: Check out (SHA-256-aware clone)
+        run: |
+          git clone --depth 1 \
+            -b "${GITHUB_REF_NAME}" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
 
       - name: Install uv
         uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff
