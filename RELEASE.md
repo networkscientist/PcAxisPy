@@ -100,9 +100,12 @@ One-time manual prerequisite (cannot be automated):
    (Settings > Environments > `testpypi`) if it does not exist yet;
    the publish job targets it.
 
-After that, every pushed `v*` tag builds the five wheels (3.9-3.13,
-manylinux x86_64) plus the sdist, validates metadata with twine, and
-uploads to TestPyPI. Re-runs are safe (`skip-existing: true`).
+After that, every pushed `v*` tag runs the full verification battery
+(gates job: fmt, clippy, cargo test, ty, mypy, pytest), then builds
+the five wheels (3.9-3.13, manylinux x86_64) plus the sdist, validates
+metadata with twine, and uploads to TestPyPI. A failing check aborts
+the pipeline before anything is built or uploaded. Re-runs are safe
+(`skip-existing: true`).
 
 The local token path above remains supported for ad-hoc uploads; it
 and the CI path can coexist.

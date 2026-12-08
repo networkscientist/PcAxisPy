@@ -17,14 +17,73 @@ permissions:
   id-token: write
 
 jobs:
+  # Full verification battery before anything is uploaded: fmt, clippy,
+  # cargo test, ty, mypy, pytest. Mirrors the local `make gates` /
+  # nox -s gates battery. Corpus-check is skipped: corpus/*.px files are
+  # large, gitignored, refreshable downloads; the pytest suite covers
+  # the parser on tests/data fixtures.
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      # SHA-256-aware clone, as in the build jobs: actions/checkout's
+      # git-init-then-fetch cannot fetch across git object formats.
+      - name: Check out (SHA-256-aware clone)
+        run: |
+          git clone --depth 1 \
+            -b "${GITHUB_REF_NAME}" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo registry and build artifacts
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-gates-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-gates-
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff
+        with:
+          enable-cache: true
+
+      - name: Rust gates (fmt, clippy -D warnings, cargo test)
+        run: |
+          cargo fmt --check
+          cargo clippy -- -D warnings
+          cargo test
+
+      - name: Python gates (ty, mypy, pytest)
+        run: |
+          uv sync --locked
+          uv run ty check
+          uv run mypy
+          uv run python -m pytest tests/ -q
+
   build-wheels:
+    needs: gates
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python-version: ['3.9', '3.10', '3.11', '3.12', '3.13']
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      # Manual clone instead of actions/checkout: this repository uses the
+      # SHA-256 object format, and actions/checkout's git-init-then-fetch
+      # cannot fetch across object formats ("mismatched algorithms: client
+      # sha1; server sha256"). git clone negotiates the format in its
+      # initial handshake. See the gates workflow for the local repro.
+      - name: Check out (SHA-256-aware clone)
+        run: |
+          git clone --depth 1 \
+            -b "${GITHUB_REF_NAME}" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
@@ -60,9 +119,16 @@ jobs:
           if-no-files-found: error
 
   build-sdist:
+    needs: gates
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      # SHA-256-aware clone, as in build-wheels (actions/checkout
+      # cannot fetch across git object formats).
+      - name: Check out (SHA-256-aware clone)
+        run: |
+          git clone --depth 1 \
+            -b "${GITHUB_REF_NAME}" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
 
       - name: Install uv
         uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff
