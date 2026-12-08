@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "pcaxispy"
-version = "2026.12.3"
+version = "2026.12.4"
 description = "Fast PCAXIS (.px) parser with a Rust core and polars/pyarrow-backed dataframes"
 authors = [{ name = "Peter Zweifel" }]
 readme = "README.md"
@@ -29,6 +29,9 @@ dependencies = [
     "polars>=1.36,<2; python_version=='3.9'",  # last 1.x line with 3.9 wheels
     "pyarrow>=21",
 ]
+
+[project.optional-dependencies]
+pandas = ["pandas>=2"]
 
 [project.urls]
 Homepage = "https://github.com/networkscientist/PcAxisPy"

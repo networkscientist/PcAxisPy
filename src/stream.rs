@@ -709,7 +709,7 @@ DATA=
     #[test]
     fn streaming_catches_size_mismatch() {
         let bad = SAMPLE.replace("10 11 12", "10 11");
-        let path = tmpfile_named(&bad, "eof_mismatch");
+        let path = tmpfile(&bad);
         // The count mismatch surfaces at finalize (construction time).
         let table = parse_px_metadata_stream(&path, None).unwrap();
         assert!(!table.is_consistent());

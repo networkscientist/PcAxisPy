@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterator
+from typing import TYPE_CHECKING, Iterator
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 import polars as pl
 import pyarrow as pa
@@ -37,7 +40,8 @@ class PxFile:
     Construction parses **only the metadata** (keyword/value pairs,
     dimensions, cell count) — never the DATA payload. The DATA values
     are loaded on first access, via :meth:`to_polars`,
-    :meth:`to_arrow` or :meth:`iter_batches`, and then cached. The file is still fully validated at construction
+    :meth:`to_pandas`, :meth:`to_arrow` or :meth:`iter_batches`, and
+    then cached. The file is still fully validated at construction
     (including the DATA/dimension cell-count check), so a corrupt file
     fails at ``PxFile(...)``.
 
@@ -163,6 +167,29 @@ class PxFile:
         return wide.select(
             index + [c for c in map(str, wanted) if c in set(wide.columns) - set(index)]
         )
+
+    def to_pandas(self, wide_by: str | None = None) -> pd.DataFrame:
+        """Return the data as a pandas DataFrame.
+
+        Long (tidy) format by default; pass ``wide_by="<dim>"`` to
+        pivot one dimension across the columns (mirrors
+        :meth:`to_polars`). Columns are backed by Arrow extension
+        dtypes (``pandas.ArrowDtype``), preserving the zero-loss
+        dictionary encoding from the parser.
+
+        Requires pandas: ``pip install pcaxispy[pandas]`` (pandas is
+        an optional dependency and not installed automatically).
+        """
+        try:
+            import pandas  # noqa: F401 -- presence check only
+        except ImportError as exc:
+            raise ImportError(
+                'to_pandas() requires pandas, which is optional. '
+                'Install it with: pip install "pcaxispy[pandas]" '
+                '(or pip install pandas)'
+            ) from exc
+        df = self.to_polars(wide_by=wide_by)
+        return df.to_pandas(use_pyarrow_extension_array=True)
 
     def __repr__(self) -> str:
         n = self._n_rows

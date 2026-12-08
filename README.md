@@ -45,6 +45,14 @@ so a corrupt file fails at `PxFile(...)`, not later.
 Dimension columns are dictionary-encoded over the FFI boundary and
 surface as polars `Categorical` (and pyarrow `dictionary` type).
 
+### pandas
+
+`to_pandas()` converts through the same Arrow path — the resulting
+DataFrame is backed by `pandas.ArrowDtype` columns, so the dictionary
+encoding and exact values survive with no loss. It accepts the same
+`wide_by` parameter as `to_polars()`. pandas is not installed by
+default; use the `pandas` extra: `pip install "pcaxispy[pandas]"`.
+
 ### Language selection
 
 Multilingual PX files carry language variants of metadata: Swedish

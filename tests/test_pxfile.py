@@ -1,14 +1,16 @@
 """End-to-end tests for the PcaxisPy Python API.
 
 Runs the full chain: .px file -> Rust parser -> Arrow over FFI ->
-polars/pyarrow.
+polars/pyarrow (and pandas via the Arrow backend).
 """
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import polars as pl
+import pyarrow as pa
 import pytest
 
 from pcaxispy import PxFile
@@ -245,6 +247,60 @@ def write_px(tmp, content: str) -> Path:
     with os.fdopen(fd, 'w') as f:
         f.write(content)
     return Path(name)
+
+
+pd = pytest.importorskip('pandas')
+
+
+class TestPandasConversion:
+    """Issue #3: PxFile.to_pandas() with Arrow-backed dtypes."""
+
+    def test_long_shape_and_order(self, sample: PxFile) -> None:
+        df = sample.to_pandas()
+        assert list(df.columns) == ['Region', 'Year', 'value']
+        assert len(df) == 12
+        # PCAXIS DATA order: last heading varies fastest.
+        assert df.iloc[0].to_dict() == {'Region': 'North', 'Year': '2020', 'value': 1.0}
+        assert df.iloc[2]['value'] == 3.0
+        # the `..` nil is None, not 0
+        assert df.iloc[4]['value'] is None or pd.isna(df.iloc[4]['value'])
+
+    def test_arrow_dtypes(self, sample: PxFile) -> None:
+        import pandas as pd
+
+        df = sample.to_pandas()
+        assert isinstance(df.dtypes.iloc[0], pd.ArrowDtype)
+        assert isinstance(df.dtypes['value'], pd.ArrowDtype)
+
+    def test_wide_pivot_and_column_order(self, sample: PxFile) -> None:
+        wide = sample.to_pandas(wide_by='Year')
+        assert list(wide.columns) == ['Region', '2020', '2021', '2022']
+        assert len(wide) == 4  # 4 regions
+        row = wide[wide['Region'] == 'South']
+        assert pd.isna(row['2021'].iloc[0])
+
+    def test_bad_wide_by(self, sample: PxFile) -> None:
+        with pytest.raises(ValueError, match='not a dimension'):
+            sample.to_pandas(wide_by='NoSuchDim')
+
+    def test_on_real_file(self) -> None:
+        df = PxFile(DATA_DIR / '1001.px').to_pandas()
+        assert len(df) == 504
+        assert df.iloc[0]['value'] == pytest.approx(0.86)
+
+    def test_round_trip_with_arrow(self, sample: PxFile) -> None:
+        # The Arrow backing must survive a zero-loss trip back.
+        back = pa.table(sample.to_pandas())
+        from_polars = sample.to_polars().to_arrow()
+        assert back.num_rows == from_polars.num_rows
+
+    def test_missing_pandas_hint(self, sample: PxFile, monkeypatch) -> None:
+        # With pandas "removed", to_pandas() must raise an ImportError
+        # that names the optional extra. sys.modules[...] = None makes
+        # any subsequent `import pandas` raise ImportError.
+        monkeypatch.setitem(sys.modules, 'pandas', None)
+        with pytest.raises(ImportError, match=r'pcaxispy\[pandas\]'):
+            sample.to_pandas()
 
 
 class TestErrorPaths:
