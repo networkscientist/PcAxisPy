@@ -69,6 +69,17 @@ jobs:
           fi
           echo "versions match: $c"
 
+      - name: Tag check (v* tag matches pyproject version)
+        run: |
+          p=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
+          t="${GITHUB_REF_NAME#v}"
+          if [ "$t" != "$p" ]; then
+            echo "TAG MISMATCH: tag=${GITHUB_REF_NAME} pyproject=$p"
+            echo "Bump pyproject.toml/Cargo.toml or retag before publishing."
+            exit 1
+          fi
+          echo "tag matches pyproject version: $p"
+
       - name: Python gates (ruff, ty, mypy, pytest)
         run: |
           uv sync --locked
