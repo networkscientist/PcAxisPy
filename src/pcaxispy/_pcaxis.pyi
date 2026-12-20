@@ -1,8 +1,7 @@
 """Type stubs for the compiled pcaxispy._pcaxis extension.
 
-Written by hand; the signatures MUST match src/convert.rs `parse_px_file`,
-`parse_px_metadata` and `parse_px_reader` (annotated in Rust and enforced
-by the pytest suite).
+Written by hand; the signatures MUST match src/convert.rs `parse_px_metadata`
+and `parse_px_reader` (annotated in Rust and enforced by the pytest suite).
 """
 
 from __future__ import annotations
