@@ -1,6 +1,6 @@
 # TestPyPI publication via Trusted Publishing (OIDC). Triggered by version
 # tags (v*). Builds the same artifacts the local Makefile produces:
-# manylinux x86_64 wheels for Python 3.9-3.13 plus the sdist, then
+# manylinux x86_64 wheels for Python 3.9-3.14 plus the sdist, then
 # uploads with pypa/gh-action-pypi-publish (no stored tokens).
 # Prerequisite (one-time, manual): register this workflow as a Trusted
 # Publisher on https://test.pypi.org — see RELEASE.md "Trusted Publishing".
@@ -83,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.9', '3.10', '3.11', '3.12', '3.13']
+        python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14']
     steps:
       # Manual clone instead of actions/checkout: this repository uses the
       # SHA-256 object format, and actions/checkout's git-init-then-fetch

@@ -17,12 +17,12 @@ import nox
 
 nox.options.default_venv_backend = 'uv'
 
-SUPPORTED_PYTHONS = ['3.9', '3.10', '3.11', '3.12', '3.13']
+SUPPORTED_PYTHONS = ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14']
 
 
 @nox.session(name='tests', python=SUPPORTED_PYTHONS, venv_backend='uv')
 def tests(session: nox.Session) -> None:
-    """Build the extension and run the pytest suite (parametrized 3.9-3.13)."""
+    """Build the extension and run the pytest suite (parametrized 3.9-3.14)."""
     # Only maturin + pytest are installed explicitly. `maturin develop`
     # syncs the project's own dependencies (polars, pyarrow — with the
     # pyproject version bounds respected) into the session venv, so
