@@ -4,6 +4,17 @@ All notable changes to PcaxisPy are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/); versions
 follow CalVer (`YYYY.MM.PATCH`).
 
+## [Unreleased]
+
+## [2026.12.5] - 2026-12-20
+
+### Added
+
+- Python 3.14 support (issue #4): wheels and the nox test matrix now
+  cover 3.9-3.14. Python 3.15 is not supported yet — the build works,
+  but the mandatory pyarrow dependency currently segfaults on import
+  under 3.15.0b1 (no 3.15-compatible pyarrow wheel exists).
+
 ## [2026.12.4] - 2026-12-07
 
 ### Added
