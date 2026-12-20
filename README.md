@@ -122,7 +122,8 @@ with a clear error), ELIMINATION/HIERARCHY metadata semantics.
 ## Building distributions
 
     make gates        # fmt --check, clippy -D warnings, cargo test, pytest
-    make wheels       # manylinux_2_34 x86_64 wheels, Python 3.9-3.14
+    make wheels       # local manylinux_2_34 x86_64 wheels, Python 3.9-3.14
+                      # (CI additionally builds macOS arm64 / Windows x64)
     make sdist        # source distribution (uv build --sdist)
     make dist-check   # twine metadata validation
 
