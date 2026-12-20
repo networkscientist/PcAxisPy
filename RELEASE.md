@@ -29,7 +29,7 @@ This project uses calendar versioning: **`YYYY.MM.PATCH`** (e.g.
 3. **Build artifacts**:
    ```
    make clean-dist
-   make wheels      # manylinux x86_64 wheels, Python 3.9-3.13
+   make wheels      # manylinux x86_64 wheels, Python 3.9-3.14
    make sdist       # source distribution (also used on Win/macOS)
    make dist-check  # twine metadata validation
    ```
@@ -103,7 +103,7 @@ One-time manual prerequisite (cannot be automated):
 
 After that, every pushed `v*` tag runs the full verification battery
 (gates job: fmt, clippy, cargo test, ty, mypy, pytest), then builds
-the five wheels (3.9-3.13, manylinux x86_64) plus the sdist, validates
+the six wheels (3.9-3.14, manylinux x86_64) plus the sdist, validates
 metadata with twine, and uploads to TestPyPI. A failing check aborts
 the pipeline before anything is built or uploaded. Re-runs are safe
 (`skip-existing: true`).
