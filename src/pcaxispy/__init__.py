@@ -2,8 +2,8 @@
 
 from pcaxispy import PxFile
 
-px = PxFile("table.px")
-df_long = px.to_polars()
+px = PxFile("table.px")            # metadata only
+df_long = px.to_polars()            # loads DATA, long format
 df_wide = px.to_polars(wide_by="TIME")
 df_long.write_csv("out.csv")
 df_long.write_parquet("out.parquet")

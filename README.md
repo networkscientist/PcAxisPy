@@ -114,7 +114,7 @@ with a clear error), ELIMINATION/HIERARCHY metadata semantics.
 ## Testing
 
     cargo test                            # Rust parser core
-    .venv/bin/python -m pytest tests/     # end-to-end suite (29 tests)
+    .venv/bin/python -m pytest tests/     # end-to-end suite (41 tests)
     .venv/bin/nox -s tests                # full matrix 3.9-3.13
     .venv/bin/nox -s gates                 # fmt, clippy, cargo test
     .venv/bin/python tests/perf_bigfile.py # big-file perf (optional)
