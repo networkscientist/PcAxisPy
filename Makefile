@@ -1,5 +1,5 @@
 PY := .venv/bin/python
-PY_VERSIONS := 3.9 3.10 3.11 3.12 3.13
+PY_VERSIONS := 3.9 3.10 3.11 3.12 3.13 3.14
 
 .PHONY: gates wheels sdist dist-check clean-dist version-check corpus-check check-secrets publish-test publish-test-dry help
 

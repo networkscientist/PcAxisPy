@@ -115,14 +115,14 @@ with a clear error), ELIMINATION/HIERARCHY metadata semantics.
 
     cargo test                            # Rust parser core
     .venv/bin/python -m pytest tests/     # end-to-end suite (41 tests)
-    .venv/bin/nox -s tests                # full matrix 3.9-3.13
+    .venv/bin/nox -s tests                # full matrix 3.9-3.14
     .venv/bin/nox -s gates                 # fmt, clippy, cargo test
     .venv/bin/python tests/perf_bigfile.py # big-file perf (optional)
 
 ## Building distributions
 
     make gates        # fmt --check, clippy -D warnings, cargo test, pytest
-    make wheels       # manylinux_2_34 x86_64 wheels, Python 3.9-3.13
+    make wheels       # manylinux_2_34 x86_64 wheels, Python 3.9-3.14
     make sdist        # source distribution (uv build --sdist)
     make dist-check   # twine metadata validation
 
