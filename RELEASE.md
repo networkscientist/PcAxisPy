@@ -111,6 +111,47 @@ Re-runs are safe (`skip-existing: true`).
 The local token path above remains supported for ad-hoc uploads; it
 and the CI path can coexist.
 
+### Trusted Publishing to PyPI (CI)
+
+`.github/workflows/publish-pypi.yml` is the production counterpart of
+the TestPyPI workflow: same job graph (gates -> build wheels + sdist ->
+twine check -> OIDC upload), but it is **not** triggered by a tag push.
+It runs only when started by hand from the Actions UI
+(`workflow_dispatch`) with the tag to publish as input — after the tag
+has been verified on TestPyPI. It targets PyPI and uses the `pypi`
+environment. There is no `skip-existing`: a PyPI upload is final and a
+version can never be re-uploaded.
+
+The tag you pass is checked before anything is uploaded:
+
+1. the tag exists on the remote and starts with `v`;
+2. the tag equals the version in `pyproject.toml` (and `Cargo.toml`
+   matches `pyproject.toml`);
+3. that version is already present on TestPyPI — i.e. the tag went
+   through `publish-testpypi.yml`.
+
+Every job checks out that tag, so what is published is exactly what was
+tagged and tested.
+
+One-time manual prerequisite (cannot be automated), analogous to the
+TestPyPI setup:
+
+1. Sign in at https://pypi.org and open
+   https://pypi.org/manage/account/publishing/.
+2. Register a "pending" trusted publisher for the `pcaxispy` project
+   with exactly these values:
+   - Owner: `networkscientist`
+   - Repository: `PcAxisPy`
+   - Workflow name: `publish-pypi.yml`
+   - Environment name: `pypi`
+3. Create the `pypi` environment in the GitHub repository settings
+   (Settings > Environments); consider adding a required reviewer there
+   so a PyPI release needs an explicit approval.
+
+Release flow: push the `v*` tag -> `publish-testpypi.yml` uploads to
+TestPyPI -> inspect/install from TestPyPI -> Actions > publish-pypi >
+Run workflow, enter the same tag -> PyPI upload.
+
 ## Platform coverage notes
 
 - Binary wheels are built by the CI publish workflow on native runners:
