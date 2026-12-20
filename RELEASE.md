@@ -103,17 +103,20 @@ One-time manual prerequisite (cannot be automated):
 
 After that, every pushed `v*` tag runs the full verification battery
 (gates job: fmt, clippy, cargo test, ty, mypy, pytest), then builds
-the six wheels (3.9-3.14, manylinux x86_64) plus the sdist, validates
-metadata with twine, and uploads to TestPyPI. A failing check aborts
-the pipeline before anything is built or uploaded. Re-runs are safe
-(`skip-existing: true`).
+wheels for 3.9-3.14 on Linux, macOS and Windows native runners plus
+the sdist, validates metadata with twine, and uploads to TestPyPI.
+A failing check aborts the pipeline before anything is built or uploaded.
+Re-runs are safe (`skip-existing: true`).
 
 The local token path above remains supported for ad-hoc uploads; it
 and the CI path can coexist.
 
 ## Platform coverage notes
 
-- Binary wheels: linux x86_64 only (this is what this machine can
-  build honestly). aarch64 would need a corresponding builder.
-- Windows/macOS users: install from sdist (requires a Rust toolchain
-  and maturin; `pip install` handles it automatically via PEP 517).
+- Binary wheels are built by the CI publish workflow on native runners:
+  Linux x86_64 (ubuntu-latest), macOS arm64 (macos-latest) and Windows
+  x64 (windows-latest), Python 3.9-3.14.
+- Local `make wheels` still builds Linux x86_64 only (this machine is
+  the local builder). aarch64 Linux and x86_64 macOS are not covered
+  by wheels yet; those users install from sdist (requires a Rust
+  toolchain; `pip install` handles it automatically via PEP 517).
