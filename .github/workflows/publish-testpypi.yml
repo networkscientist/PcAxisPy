@@ -1,7 +1,7 @@
 # TestPyPI publication via Trusted Publishing (OIDC). Triggered by version
-# tags (v*). Builds the same artifacts the local Makefile produces:
-# manylinux x86_64 wheels for Python 3.9-3.14 plus the sdist, then
-# uploads with pypa/gh-action-pypi-publish (no stored tokens).
+# tags (v*). Builds wheels for Python 3.9-3.14 on Linux, macOS and Windows
+# (native runners) plus the sdist, then uploads with pypa/gh-action-pypi-publish
+# (no stored tokens).
 # Prerequisite (one-time, manual): register this workflow as a Trusted
 # Publisher on https://test.pypi.org — see RELEASE.md "Trusted Publishing".
 
@@ -79,11 +79,17 @@ jobs:
 
   build-wheels:
     needs: gates
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14']
+    defaults:
+      run:
+        # bash is present on all three runners; keeps the portable
+        # interpreter-path logic below in one language.
+        shell: bash
     steps:
       # Manual clone instead of actions/checkout: this repository uses the
       # SHA-256 object format, and actions/checkout's git-init-then-fetch
@@ -114,18 +120,25 @@ jobs:
 
       # Mirrors the Makefile `wheels` target: one isolated venv per
       # Python version, maturin builds an interpreter-specific wheel
-      # (the extension is cpXY-specific, not abi3).
+      # (the extension is cpXY-specific, not abi3). The venv layout
+      # differs on Windows (Scripts/ instead of bin/), so the python
+      # executable is resolved through the venv directory.
       - name: Build wheel for Python ${{ matrix.python-version }}
         run: |
           uv venv --python ${{ matrix.python-version }} .build
-          uv pip install --python .build/bin/python maturin
-          .build/bin/maturin build --release --interpreter .build/bin/python --out dist
+          if [ -x .build/bin/python ]; then
+            PY=.build/bin/python
+          else
+            PY=.build/Scripts/python.exe
+          fi
+          uv pip install --python "$PY" maturin
+          "$PY" -m maturin build --release --interpreter "$PY" --out dist
           rm -rf .build
 
       - name: Upload wheel artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: wheel-${{ matrix.python-version }}
+          name: wheel-${{ matrix.os }}-${{ matrix.python-version }}
           path: dist/*.whl
           if-no-files-found: error
 
