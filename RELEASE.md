@@ -1,8 +1,9 @@
 # Release process (PcaxisPy)
 
-Manual, local-first release checklist. No CI yet; everything runs on
-the dev machine. Designed so a future CI pipeline calls the same
-targets unchanged.
+Local-first release checklist. CI exists now: `.github/workflows/publish-testpypi.yml`
+runs the full gate battery on `v*` tags and publishes to TestPyPI via Trusted
+Publishing (see "Trusted Publishing to TestPyPI" below). The local path
+documented here remains supported for ad-hoc releases and rehearsals.
 
 ## Versioning scheme: CalVer
 
