@@ -185,6 +185,9 @@ jobs:
     runs-on: ubuntu-latest
     environment: testpypi
     steps:
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff
+
       - name: Download all artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
